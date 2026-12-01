@@ -14,6 +14,13 @@ while the sampler sees [-c, c]. `base_action` is unaffected (it injects x_T, not
 eps_hat_k + w_scale * w, where eps_hat_k is the implied noise of the unsteered trajectory from x_T
 (x_T itself at k=0), so w = 0 reproduces `base_action` at every k.
 
+"sphere" (fixed k=0 only) keeps the step-0 noise at the size the policy was trained on: only the direction of
+w is used, and the sampler gets w_scale * sqrt(H*A) * w / ||w||, a point on the sphere where N(0, I) samples
+concentrate. It is the control for "is step 0 worse only because small noise is off-distribution?".
+
+`call_multi` decodes several injections per chunk (an early and a late step, different steps for different
+action dims, or an additive residual at step K); see adsrl.sampler.steered_ddim_sample_multi.
+
 `w_scale_dims` (config steer.w_scale_dims, default None): an optional per-dimension scale of shape (H, A),
 or (K, H, A) for one scale per steering step, applied on top of w_scale, so the sampler gets
 w_scale * w_scale_dims * w (kick: eps_hat_k + that); with (K, H, A), sample i uses row k_i.
@@ -28,9 +35,9 @@ import numpy as np
 import torch
 from torch import Tensor
 
-from adsrl.sampler import num_ddim_steps, steered_ddim_sample
+from adsrl.sampler import num_ddim_steps, steered_ddim_sample, steered_ddim_sample_multi
 
-PARAMS = ("absolute", "kick")
+PARAMS = ("absolute", "kick", "sphere")
 
 
 def load_w_scale_dims(path, horizon: int, act_dim: int):
@@ -121,6 +128,11 @@ class SteeredBasePolicy:
         if self.w_scale != 1.0:  # skip at 1 so the default path is bit-identical
             w = w * self.w_scale
         k = k.to(self.device)
+        if self.param == "sphere":  # direction only: radius w_scale * sqrt(D), the typical norm of N(0, I)
+            if bool((k != 0).any()):
+                raise ValueError("steer.param=sphere is defined for k=0 only")
+            norm = w.flatten(1).norm(dim=1).clamp_min(1e-8).view(B, 1, 1)  # w already carries w_scale
+            w = w * (self.w_scale * (self.horizon * self.act_dim) ** 0.5 / norm)
         if self.w_scale_dims is not None:  # None skips it, so the default path is bit-identical
             d = self.w_scale_dims.to(w.device)
             w = w * (d[k.to(w.device)] if d.dim() == 3 else d)  # per-k: sample i uses row k_i
@@ -128,6 +140,24 @@ class SteeredBasePolicy:
             self.base_policy, {"state": obs}, x_T, k, w, return_x0=return_x0,
             kick=self.param == "kick",
         )
+
+    @torch.no_grad()
+    def call_multi(self, obs_aug, ks, ws, scales=None, masks=None, kicks=None, return_x0: bool = False):
+        """Actions (B, H, A) for M injections per chunk. ks: (M,) or (B, M) steps in [0, K] (K = additive
+        residual on the final action). ws: (B, M, H*A) or (B, M, H, A) in the agents' unscaled space. scales: M
+        floats, the sampler gets scales[m] * ws[:, m] (default: w_scale for every injection). masks: None or bool
+        (M, H, A) / (B, M, H, A), the dims each injection acts on. kicks: None or M bools. w_scale_dims and
+        param are not applied here."""
+        obs, x_T = self.split(obs_aug)
+        B = obs.shape[0]
+        ks = torch.as_tensor(np.asarray(ks), dtype=torch.long)
+        M = ks.shape[-1]
+        ws = self._to_tensor(ws).reshape(B, M, self.horizon, self.act_dim)
+        scales = [self.w_scale] * M if scales is None else [float(c) for c in scales]
+        assert len(scales) == M, (len(scales), M)
+        ws = ws * torch.tensor(scales, device=ws.device, dtype=ws.dtype).view(1, M, 1, 1)
+        return steered_ddim_sample_multi(self.base_policy, {"state": obs}, x_T, ks, ws, masks=masks, kicks=kicks,
+                                         return_x0=return_x0)
 
     @torch.no_grad()
     def base_action(self, obs_aug) -> Tensor:

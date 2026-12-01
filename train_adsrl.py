@@ -86,6 +86,8 @@ def steer_param(steer) -> str:
     p = steer.get("param", "absolute")
     if steer.mode == "residual" and p != "absolute":
         raise ValueError(f"steer.param={p} is not supported in residual mode (no steering noise)")
+    if p == "sphere" and not (steer.mode == "fixed" and steer.k == 0):
+        raise ValueError("steer.param=sphere (step-0 noise at the trained size) needs steer.mode=fixed steer.k=0")
     return p
 
 
@@ -126,9 +128,10 @@ def early_eval_due(env_steps: int, step_size: int, every: int, until: int) -> bo
 
 def env_type(cfg) -> str:
     """cfg.env.env_type: robomimic (default; SubprocVecEnv + separate eval envs) | furniture (one
-    IsaacGym FurnitureVecEnv, also used for evals)."""
+    IsaacGym FurnitureVecEnv, also used for evals) | avoid (D3IL obstacle avoidance, adsrl/avoid_env.py; same
+    vec-env layout as robomimic)."""
     t = cfg.env.get("env_type", "robomimic")
-    assert t in ("robomimic", "furniture"), t
+    assert t in ("robomimic", "furniture", "avoid"), t
     return t
 
 
@@ -553,6 +556,10 @@ def main(cfg):
         from env_utils import ActionChunkWrapper, ObservationWrapperRobomimic, make_robomimic_env
 
         def make_env():
+            if env_type(cfg) == "avoid":
+                from adsrl.avoid_env import make_avoid_env
+
+                return ActionChunkWrapper(make_avoid_env(cfg), cfg, max_episode_steps=cfg.env.max_episode_steps)
             env = make_robomimic_env(
                 env=cfg.env_name, normalization_path=cfg.normalization_path,
                 low_dim_keys=cfg.env.wrappers.robomimic_lowdim.low_dim_keys, dppo_path=cfg.dppo_path,

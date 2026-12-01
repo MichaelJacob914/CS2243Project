@@ -129,3 +129,94 @@ def steered_ddim_sample(
     if return_x0:
         return x, torch.stack(x0_all, dim=1)
     return x
+
+
+def steered_ddim_sample_multi(
+    model,
+    cond: dict,
+    x_T: Tensor,
+    ks,
+    ws: Tensor,
+    masks=None,
+    kicks=None,
+    return_x0: bool = False,
+):
+    """Deterministic DDIM from x_T with M injections per sample (a generalization of steered_ddim_sample).
+
+    Injection m acts at step ks[:, m] in [0, K] on the action dims where masks[m] is True:
+        ks < K  : the noise entering step ks is ws[:, m] (kicks[m]: eps_hat_k + ws[:, m]), exactly as in
+                  steered_ddim_sample; the other dims keep the model's own noise (x_T at step 0).
+        ks == K : ws[:, m] is added to the final action, before the final clip. This is an action-space
+                  residual (the "after the last step" end of the range; kicks[m] makes no difference there).
+    So one call covers a single injection (M = 1), an early plus a late injection (M = 2), different steps for
+    different action dims (M = 2 with complementary masks), and residual RL (ks = K).
+    Where two injections address the same step and dim, the later one (larger m) wins.
+    With M = 1, no mask and ks < K the result equals steered_ddim_sample bit for bit.
+
+    Args:
+        ks: (B, M) or (M,) integers in [0, K].
+        ws: (B, M, H, A) noises, already scaled by the caller.
+        masks: None (all dims), or bool (M, H, A) / (B, M, H, A).
+        kicks: None (all False) or M bools.
+        return_x0: also return x0_hat from every step, shape (B, K, H, A).
+    """
+    K = num_ddim_steps(model)
+    B = x_T.shape[0]
+    device = model.ddim_alphas.device
+    x_T = x_T.to(device)
+    ks = torch.as_tensor(ks, dtype=torch.long).to(device)
+    if ks.dim() == 1:
+        ks = ks.unsqueeze(0).expand(B, -1)
+    assert ks.dim() == 2 and ks.shape[0] == B, ks.shape
+    M = ks.shape[1]
+    if bool(((ks < 0) | (ks > K)).any()):
+        raise ValueError(f"ks must be in [0, {K}], got {ks.tolist()}")
+    ws = ws.to(device).reshape(B, M, *x_T.shape[1:])
+    kicks = [False] * M if kicks is None else [bool(v) for v in kicks]
+    assert len(kicks) == M, (len(kicks), M)
+    if masks is not None:
+        masks = torch.as_tensor(masks, dtype=torch.bool).to(device)
+        if masks.dim() == x_T.dim():  # (M, H, A)
+            masks = masks.unsqueeze(0).expand(B, *masks.shape)
+        assert masks.shape == ws.shape, (masks.shape, ws.shape)
+    one = (B,) + (1,) * (x_T.dim() - 1)
+
+    def sel(m: int, step: int) -> Tensor:
+        """Where injection m acts at `step`: (B, 1, 1) without masks, (B, H, A) with."""
+        s = (ks[:, m] == step).view(one)
+        return s if masks is None else s & masks[:, m]
+
+    x = x_T
+    for m in range(M):
+        x = torch.where(sel(m, 0), x_T + ws[:, m] if kicks[m] else ws[:, m], x)
+    x0_all = []
+    for j in range(K):
+        mu, x0, eps, alpha_prev, dir_coef = ddim_step(model, x, j, cond)
+        if return_x0:
+            x0_all.append(x0)
+        if j < K - 1:
+            # Injection at step j+1: replace this transition's eps_hat (same expression as steered_ddim_sample).
+            for m in range(M):
+                mu_w = (alpha_prev**0.5) * x0 + dir_coef * (eps + ws[:, m] if kicks[m] else ws[:, m])
+                mu = torch.where(sel(m, j + 1), mu_w, mu)
+            x = mu
+        else:
+            # After the last step dir_coef is 0, so a noise has no effect; step K is an additive residual instead.
+            x = mu
+            for m in range(M):
+                x = torch.where(sel(m, K), mu + ws[:, m], x)
+            if model.final_action_clip_value is not None:
+                x = torch.clamp(x, -model.final_action_clip_value, model.final_action_clip_value)
+    if return_x0:
+        return x, torch.stack(x0_all, dim=1)
+    return x
+
+
+def injection_gain(model, k: int) -> float:
+    """Factor by which a unit noise injected at step k enters the sample: sqrt(1 - alpha_bar) of the input of
+    step k (1.0 at k = 0 up to rounding, small at late steps), and 1.0 at k = K (additive residual). A noise
+    scale c at step k therefore perturbs the sample by c * injection_gain(model, k) before the remaining steps."""
+    K = num_ddim_steps(model)
+    if not 0 <= k <= K:
+        raise ValueError(f"k must be in [0, {K}], got {k}")
+    return 1.0 if k == K else float((1.0 - model.ddim_alphas[k]) ** 0.5)

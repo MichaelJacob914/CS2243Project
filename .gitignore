@@ -1,5 +1,6 @@
 # Environments and caches
 .venv*/
+.venv
 __pycache__/
 *.pyc
 .libero/
@@ -19,6 +20,7 @@ third_party/furniture-bench/
 third_party/isaacgym/
 third_party/openpi_upstream/
 third_party/torch_extensions/
+third_party/d3il/
 
 # Report media that are too large for git (regenerate with scripts/render_rollouts.py, scripts/pi0/render_libero.py)
 report/assets/videos/
