@@ -395,14 +395,18 @@ class _SteerMixin:
             },
             "extra": extra or {},
         }
-        tmp = path + ".tmp"
-        th.save(payload, tmp)
-        os.replace(tmp, path)
+        # window study fix (audit 2026-11-26 #06): model and buffer are replaced one after the other, so an interruption
+        # between the two renames could pair a new model with an old buffer. Both now carry the same generation tag
+        # (num_timesteps) and load_checkpoint refuses a mismatched pair. Buffer is written first, model last.
         if save_replay_buffer and self.replay_buffer is not None:
+            self.replay_buffer._ckpt_num_timesteps = self.num_timesteps
             rb_path = self.replay_buffer_path(path)
             rb_tmp = rb_path[: -len(".pkl")] + "_tmp.pkl"
             self.save_replay_buffer(rb_tmp)
             os.replace(rb_tmp, rb_path)
+        tmp = path + ".tmp"
+        th.save(payload, tmp)
+        os.replace(tmp, path)
 
     @staticmethod
     def replay_buffer_path(ckpt_path: str) -> str:
@@ -433,6 +437,10 @@ class _SteerMixin:
             rb_path = self.replay_buffer_path(path)
             if os.path.exists(rb_path):
                 self.load_replay_buffer(rb_path)
+                gen = getattr(self.replay_buffer, "_ckpt_num_timesteps", None)
+                if gen is not None and gen != self.num_timesteps:
+                    raise RuntimeError(f"checkpoint mismatch: model num_timesteps={self.num_timesteps}, replay buffer "
+                                       f"saved at {gen} ({rb_path}); interrupted save")
             else:
                 warnings.warn(f"no replay buffer at {rb_path}; resuming with an empty buffer")
         return payload["extra"]

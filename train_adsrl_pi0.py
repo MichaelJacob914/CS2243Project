@@ -55,6 +55,14 @@ def parse(argv=None):
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--suite", default="libero_10")
     p.add_argument("--task_id", type=int, required=True)
+    p.add_argument("--task_ids", type=int, nargs="+", default=None,
+                   help="multi-task: one agent on these tasks of --suite (adsrl_pi0/env_multitask.py); "
+                        "eval CSVs pool all tasks, eval_per_task.csv splits them")
+    p.add_argument("--task_onehot", type=int, default=0,
+                   help="multi-task: 1 appends a one-hot task id to the agent's state input (exp16 mechanism test)")
+    p.add_argument("--task_ks", type=int, nargs="+", default=None,
+                   help="multi-task, fixed mode: one steering step per task, aligned with --task_ids (e.g. each task's "
+                        "critical-window step); overrides --steer.k per episode")
     p.add_argument("--total_env_steps", type=int, default=300_000)
     p.add_argument("--n_envs", type=int, default=8)
     p.add_argument("--steer.mode", dest="mode", choices=["fixed", "adaptive"], default="fixed")
@@ -106,6 +114,10 @@ def parse(argv=None):
     p.add_argument("--eval_at_start", type=int, default=0)
     p.add_argument("--eval_only", type=int, default=0,
                    help="restore the run's checkpoint, run a stoch and a det eval into eval_final.csv, exit")
+    p.add_argument("--transfer_suite", default=None,
+                   help="with --eval_only: evaluate the trained agent on another task (zero-shot transfer), "
+                        "--transfer_task of this suite, into eval_transfer_<suite>_t<task>.csv")
+    p.add_argument("--transfer_task", type=int, default=None)
     p.add_argument("--log_every_updates", type=int, default=1000)
     p.add_argument("--max_wall_hours", type=float, default=1e9, help="checkpoint and exit after this long")
     p.add_argument("--use_wandb", type=int, default=1)
@@ -124,6 +136,10 @@ def parse(argv=None):
         p.error("--steer.force_xt_obs 1 needs --steer.xt_layout full")
     if a.force_xt_obs and a.obs_extra == "abase":
         p.error("--steer.force_xt_obs 1 and --steer.obs_extra abase contradict (abase has no x_T in the obs)")
+    if a.task_ks and (a.mode != "fixed" or not a.task_ids or len(a.task_ks) != len(a.task_ids)):
+        p.error("--task_ks needs --steer.mode fixed and one step per --task_ids entry")
+    if a.task_onehot and not a.task_ids:
+        p.error("--task_onehot needs --task_ids")
     if a.name is None:
         tag = f"k{a.k}" if a.mode == "fixed" else f"adaptive_rho{a.rho}"
         tag += "_xtfull" if a.xt_layout == "full" else ""
@@ -151,10 +167,13 @@ def action_dim(a):
     return a.n_modes * N_REAL if a.w_layout == "lowfreq" else NOISE_DIM
 
 
-def rollout_kw(a):
+def rollout_kw(a, venv=None):
     """run_episodes keyword arguments for this run's noise layout and obs (training and eval)."""
-    return dict(xt_full=a.xt_layout == "full", w_layout=a.w_layout, n_modes=a.n_modes, obs_extra=a.obs_extra,
-                feature_k=a.k if a.mode == "fixed" else 0)  # adaptive: k is chosen after observing
+    kw = dict(xt_full=a.xt_layout == "full", w_layout=a.w_layout, n_modes=a.n_modes, obs_extra=a.obs_extra,
+              feature_k=a.k if a.mode == "fixed" else 0)  # adaptive: k is chosen after observing
+    if a.task_ks:  # per-task fixed step: the episode's task picks k
+        kw["k_of_init"] = lambda g: a.task_ks[venv.task_index(g)]
+    return kw
 
 
 def agent_input(obs, keys):
@@ -184,7 +203,7 @@ def sac_kwargs(a):
 
 def obs_spec(a):
     r = a.resize_image
-    shapes = {"pixels": (r, r, 3, 1), "state": (8, 1)}
+    shapes = {"pixels": (r, r, 3, 1), "state": (8 + (len(a.task_ids) if a.task_onehot else 0), 1)}
     dtypes = {"pixels": np.uint8, "state": np.float32}
     if uses_xt_obs(a):
         shapes["x_T"], dtypes["x_T"] = (NOISE_DIM * (HORIZON[a.model] if a.xt_layout == "full" else 1),), np.float32
@@ -244,11 +263,42 @@ def run_eval(venv, pi0, agent, act_fn, deterministic, *, seed, eval_index, eval_
     agent.set_rng(jax.random.fold_in(jax.random.fold_in(jax.random.PRNGKey(seed + 456), eval_index),
                                      int(deterministic)))
     try:
-        eps, _ = run_episodes(venv, pi0, eval_init_indices(venv.n_init_states, eval_episodes, deterministic),
+        idx = venv.eval_indices(eval_episodes, deterministic) if hasattr(venv, "eval_indices") \
+            else eval_init_indices(venv.n_init_states, eval_episodes, deterministic)
+        eps, _ = run_episodes(venv, pi0, idx,
                               act_fn, query_freq, rng, compare_base=True, **rollout_kw)
     finally:
         agent.set_rng(saved)
     return eps
+
+
+def log_per_task(logdir, task_ids, venv, eps, env_steps, mode, adaptive):
+    """Multi-task runs: append per-task success to eval_per_task.csv and, for adaptive k, the steps the agent picked
+    on each task to eval_per_task_k.csv; print both. (On resume, rows written after the checkpoint are not removed:
+    keep the last row per env_steps/mode/task.)"""
+    succ, k_hist = {t: [] for t in task_ids}, {t: np.zeros(NUM_STEPS, np.int64) for t in task_ids}
+    for e in eps:
+        t = task_ids[venv.task_index(e.init_idx)]
+        succ[t].append(e.success)
+        k_hist[t] += np.bincount(np.asarray(e.k, np.int64), minlength=NUM_STEPS)
+
+    def append(name, header, rows):
+        path = os.path.join(logdir, name)
+        new = not os.path.exists(path)
+        with open(path, "a") as f:
+            if new:
+                f.write(header + "\n")
+            f.writelines(r + "\n" for r in rows)
+
+    rate = {t: float(np.mean(v)) if v else float("nan") for t, v in succ.items()}
+    append("eval_per_task.csv", "env_steps,mode,task_id,success,n_episodes",
+           [f"{env_steps},{mode},{t},{rate[t]:.4f},{len(succ[t])}" for t in task_ids])
+    print(f"[eval {mode}] per task: " + " ".join(f"t{t} {rate[t]:.2f}" for t in task_ids), flush=True)
+    if adaptive:
+        append("eval_per_task_k.csv", "env_steps,mode,task_id," + ",".join(f"k{j}" for j in range(NUM_STEPS)),
+               [f"{env_steps},{mode},{t}," + ",".join(str(int(c)) for c in k_hist[t]) for t in task_ids])
+        print(f"[eval {mode}] per-task k: " + " | ".join(f"t{t} " + " ".join(str(int(c)) for c in h)
+                                                         for t, h in k_hist.items()), flush=True)
 
 
 def resume_agent(agent, ckpt_dir, expected_step):
@@ -276,7 +326,7 @@ def main():
 
     from adsrl_pi0.agent import save_agent
     from adsrl_pi0.buffer import ChunkReplayBuffer
-    from adsrl_pi0.env import LiberoVecEnv
+    from adsrl_pi0.env_pro import make_vec_env  # LIBERO, or LIBERO-PRO for a perturbed suite
     from adsrl_pi0.rollout import run_episodes, summarize
     from adsrl_pi0.sampler import NUM_STEPS as SAMPLER_STEPS
     from adsrl_pi0.sampler import SteeredPi0
@@ -319,7 +369,19 @@ def main():
     pi0 = SteeredPi0.load_model(a.model)
     assert pi0.horizon == HORIZON[a.model] and pi0.action_dim == NOISE_DIM, (pi0.horizon, pi0.action_dim)
     print(f"[startup] pi0 loaded at {time.time() - t_start:.0f}s", flush=True)
-    venv = LiberoVecEnv(a.n_envs, a.task_id, suite=a.suite, seed=a.seed, resize_image=a.resize_image)
+    if a.transfer_suite is not None:  # zero-shot transfer eval of a trained agent (single-task or multi-task) on one task
+        assert a.eval_only and a.transfer_task is not None, "--transfer_suite needs --eval_only 1 and --transfer_task"
+        a.task_ids = None
+        venv = make_vec_env(a.n_envs, a.transfer_task, suite=a.transfer_suite, seed=a.seed, resize_image=a.resize_image)
+        print(f"[startup] transfer eval on {a.transfer_suite} task {a.transfer_task}: '{venv.prompt}'", flush=True)
+    elif a.task_ids:
+        from adsrl_pi0.env_multitask import MultiTaskLiberoVecEnv
+
+        venv = MultiTaskLiberoVecEnv(a.n_envs, a.task_ids, suite=a.suite, seed=a.seed, resize_image=a.resize_image,
+                                     task_onehot=bool(a.task_onehot))
+        print(f"[startup] multi-task {a.task_ids}: {venv.prompts}, init states {venv.n_inits}", flush=True)
+    else:
+        venv = make_vec_env(a.n_envs, a.task_id, suite=a.suite, seed=a.seed, resize_image=a.resize_image)
     print(f"[startup] {a.n_envs} LIBERO workers up at {time.time() - t_start:.0f}s", flush=True)
     agent = build_agent(a)
     shapes, dtypes = obs_spec(a)
@@ -371,7 +433,7 @@ def main():
         t0 = time.time()
         mode = "det" if deterministic else "stoch"
         eps = run_eval(venv, pi0, agent, act_agent(deterministic), deterministic, seed=a.seed, eval_index=eval_index,
-                       eval_episodes=a.eval_episodes, query_freq=a.query_freq, rollout_kw=rollout_kw(a),
+                       eval_episodes=a.eval_episodes, query_freq=a.query_freq, rollout_kw=rollout_kw(a, venv),
                        train_rng=rng)
         s = summarize(eps, NUM_STEPS, a.query_freq)
         tc = st["train_k_counts"]
@@ -388,6 +450,8 @@ def main():
             if new:
                 wr.writeheader()
             wr.writerow(row)
+        if a.task_ids:
+            log_per_task(a.logdir, a.task_ids, venv, eps, st["env_steps"], mode, adaptive=a.mode == "adaptive")
         print(f"[eval {mode}] env_steps={st['env_steps']} success={s['success']:.3f} k_hist={s['k_hist']} "
               f"|a-a_base|={s['mean_a_minus_base']:.4f} ({time.time() - t0:.0f}s)", flush=True)
         pre = "eval" if mode == "stoch" else "eval_det"
@@ -438,7 +502,8 @@ def main():
 
     if a.eval_only:
         assert resume, f"--eval_only needs a checkpoint in {ckpt_dir}"
-        evaluate(csv_name="eval_final.csv", eval_index=10**6)  # fixed index: final evals are reproducible
+        name = "eval_final.csv" if a.transfer_suite is None else f"eval_transfer_{a.transfer_suite}_t{a.transfer_task}.csv"
+        evaluate(csv_name=name, eval_index=10**6)  # fixed index: final evals are reproducible
         venv.close()
         return
 
@@ -453,7 +518,7 @@ def main():
         t_round = time.time()
         acting = act_random if st["grad_steps"] == 0 else act_agent(False)
         init = rng.integers(0, venv.n_init_states, a.n_envs)
-        eps, tm = run_episodes(venv, pi0, init, acting, a.query_freq, rng, **rollout_kw(a))
+        eps, tm = run_episodes(venv, pi0, init, acting, a.query_freq, rng, **rollout_kw(a, venv))
         t_collect = time.time() - t_round
         n_chunks = add_episodes(buffer, eps, a.discount ** a.query_freq, obs_keys)
         for e in eps:

@@ -92,10 +92,11 @@ def agent_obs(o, x_T, a_base=None):
 
 def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.random.Generator,
                  compare_base: bool = False, noise_dim: int = 32, xt_full: bool = False,
-                 w_layout: str = "tiled", n_modes: int = 3, obs_extra: str = "xt", feature_k: int = 0):
+                 w_layout: str = "tiled", n_modes: int = 3, obs_extra: str = "xt", feature_k: int = 0,
+                 k_of_init=None):
     """Runs len(init_indices) episodes on `venv` (continuous refill of free env slots).
 
-    act_fn(obs_batch dict of stacked arrays) -> (k (B,), w (B,32) or (B,H,32), probs (B,K) or None).
+    act_fn(obs_batch dict of stacked arrays, plus 'init_idx' (B,)) -> (k (B,), w (B,32) or (B,H,32), probs (B,K) or None).
     compare_base: also sample the unsteered action from the same x_T (one doubled pi0 call: rows [k, w] and
     [0, x_T]) and record the mean per-step L2 |a - a_base| over the executed steps (env action units).
     xt_full: sample x_T as full (H, 32) Gaussian noise instead of one tiled row; the agent obs then carries it
@@ -105,6 +106,8 @@ def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.rando
     obs_extra='abase': every obs (including each episode's final one) also gets 'a_base' =
     pi0.plan_feature(obs, its x_T, feature_k), (H * N_REAL,): one extra pi0 call per chunk batch. The obs always keeps
     x_T (the caller decides which keys the agent sees).
+    k_of_init: optional callable init_index -> steering step, for a fixed-k agent whose step depends on the episode's
+    task (multi-task, exp16): overrides the agent's k per chunk, and the a_base feature uses that step too.
     Returns (episodes, timing dict).
     """
     if w_layout not in ("tiled", "structured", "lowfreq"):
@@ -120,9 +123,19 @@ def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.rando
     timing = {"pi0_s": 0.0, "pi0_calls": 0, "feat_s": 0.0, "act_s": 0.0, "env_s": 0.0, "env_steps": 0, "chunks": 0}
     done_eps = []
 
-    def features(pi_in, x_T):
+    def features(pi_in, x_T, ks=None):
+        """a_base feature at feature_k, or at each sample's own step ks (one pi0 call per distinct step)."""
         t0 = time.perf_counter()
-        f = pi0.plan_feature(pi_in, x_T, feature_k)
+        if ks is None:
+            f = pi0.plan_feature(pi_in, x_T, feature_k)
+        else:
+            ks = np.asarray(ks)
+            f = None
+            for kk in np.unique(ks):
+                idx = np.flatnonzero(ks == kk)
+                part = pi0.plan_feature([pi_in[i] for i in idx], x_T[idx], int(kk))
+                f = np.zeros((len(ks), part.shape[1]), part.dtype) if f is None else f
+                f[idx] = part
         timing["feat_s"] += time.perf_counter() - t0
         return f
 
@@ -144,13 +157,19 @@ def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.rando
         B = len(ids)
         pi_in = [cur[s]["pi0"] for s in ids]
         x_T = rng.standard_normal((B, pi0.horizon, noise_dim) if xt_full else (B, noise_dim)).astype(np.float32)
-        feat = features(pi_in, x_T) if abase else [None] * B
+        ks_task = None if k_of_init is None else np.array([k_of_init(eps[s].init_idx) for s in ids], np.int32)
+        feat = features(pi_in, x_T, ks_task) if abase else [None] * B
         ob = [agent_obs(cur[s], x_T[j].reshape(-1), feat[j]) for j, s in enumerate(ids)]
         batch = {key: np.stack([o[key] for o in ob]) for key in ob[0]}
+        batch["init_idx"] = np.array([eps[s].init_idx for s in ids])  # per-episode policies (exp18 tickets); agents select their keys
         t0 = time.perf_counter()
         k, w, probs = act_fn(batch)
         timing["act_s"] += time.perf_counter() - t0
         k = np.asarray(k, np.int32).reshape(B)
+        if ks_task is not None:  # per-task fixed step
+            k = ks_task
+            if probs is not None:
+                probs = np.eye(np.asarray(probs).shape[1], dtype=np.float32)[k]
         w_pi = decode_noise(w_layout, x_T, w, n_modes)
         t0 = time.perf_counter()
         if compare_base:
@@ -192,7 +211,8 @@ def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.rando
             if abase:
                 xs = np.stack([x for _, _, x in final])
                 f = features([o["pi0"] for _, o, _ in final], xs.reshape(len(final), pi0.horizon, noise_dim)
-                             if xt_full else xs)
+                             if xt_full else xs,
+                             None if k_of_init is None else [k_of_init(e.init_idx) for e, _, _ in final])
             for j, (e, o, x) in enumerate(final):
                 e.obs.append(agent_obs(o, x, f[j] if abase else None))
         start(finished)

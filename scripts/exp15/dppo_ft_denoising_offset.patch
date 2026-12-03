@@ -1,0 +1,74 @@
+diff --git a/model/diffusion/diffusion_vpg.py b/model/diffusion/diffusion_vpg.py
+index cfa9a5a..70dc734 100644
+--- a/model/diffusion/diffusion_vpg.py
++++ b/model/diffusion/diffusion_vpg.py
+@@ -33,6 +33,7 @@ class VPGDiffusion(DiffusionModel):
+         ft_denoising_steps,
+         ft_denoising_steps_d=0,
+         ft_denoising_steps_t=0,
++        ft_denoising_offset=0,
+         network_path=None,
+         # modifying denoising schedule
+         min_sampling_denoising_std=0.1,
+@@ -56,6 +57,11 @@ class VPGDiffusion(DiffusionModel):
+         self.ft_denoising_steps_d = ft_denoising_steps_d  # annealing step size
+         self.ft_denoising_steps_t = ft_denoising_steps_t  # annealing interval
+         self.ft_denoising_steps_cnt = 0
++        # window study: fine-tune DDPM steps t in [offset, offset + ft_denoising_steps) instead of [0, ft_denoising_steps)
++        # (t = 0 is the last, cleanest step). 0 reproduces the original. DDPM sampling only.
++        self.ft_denoising_offset = int(ft_denoising_offset)
++        assert self.ft_denoising_offset == 0 or not self.use_ddim, "ft_denoising_offset: DDPM only"
++        assert self.ft_denoising_offset + ft_denoising_steps <= self.denoising_steps
+ 
+         # Minimum std used in denoising process when sampling action - helps exploration
+         self.min_sampling_denoising_std = min_sampling_denoising_std
+@@ -151,7 +157,8 @@ class VPGDiffusion(DiffusionModel):
+                 index >= (self.ddim_steps - self.ft_denoising_steps)
+             )[0]
+         else:
+-            ft_indices = torch.where(t < self.ft_denoising_steps)[0]
++            off = self.ft_denoising_offset
++            ft_indices = torch.where((t >= off) & (t < off + self.ft_denoising_steps))[0]
+ 
+         # Use base policy to query expert model, e.g. for imitation loss
+         actor = self.actor if use_base_policy else self.actor_ft
+@@ -261,7 +268,7 @@ class VPGDiffusion(DiffusionModel):
+         else:
+             t_all = list(reversed(range(self.denoising_steps)))
+         chain = [] if return_chain else None
+-        if not self.use_ddim and self.ft_denoising_steps == self.denoising_steps:
++        if not self.use_ddim and self.ft_denoising_offset + self.ft_denoising_steps == self.denoising_steps:
+             chain.append(x)
+         if self.use_ddim and self.ft_denoising_steps == self.ddim_steps:
+             chain.append(x)
+@@ -303,7 +310,7 @@ class VPGDiffusion(DiffusionModel):
+                 )
+ 
+             if return_chain:
+-                if not self.use_ddim and t <= self.ft_denoising_steps:
++                if not self.use_ddim and self.ft_denoising_offset <= t <= self.ft_denoising_offset + self.ft_denoising_steps:
+                     chain.append(x)
+                 elif self.use_ddim and i >= (
+                     self.ddim_steps - self.ft_denoising_steps - 1
+@@ -352,8 +359,8 @@ class VPGDiffusion(DiffusionModel):
+             t_single = self.ddim_t[-self.ft_denoising_steps :]
+         else:
+             t_single = torch.arange(
+-                start=self.ft_denoising_steps - 1,
+-                end=-1,
++                start=self.ft_denoising_offset + self.ft_denoising_steps - 1,
++                end=self.ft_denoising_offset - 1,
+                 step=-1,
+                 device=self.device,
+             )
+@@ -425,8 +432,8 @@ class VPGDiffusion(DiffusionModel):
+             t_single = self.ddim_t[-self.ft_denoising_steps :]
+         else:
+             t_single = torch.arange(
+-                start=self.ft_denoising_steps - 1,
+-                end=-1,
++                start=self.ft_denoising_offset + self.ft_denoising_steps - 1,
++                end=self.ft_denoising_offset - 1,
+                 step=-1,
+                 device=self.device,
+             )

@@ -1,6 +1,9 @@
 """Constant-noise CEM baseline (Golden Ticket style, arXiv 2603.15757): one fixed noise w per task,
 no RL. Every chunk is decoded with x_T = w (steering step k = 0), whatever the state.
 
+exp15 window study: --k injects w at DDIM step k instead (x_T stays the fresh per-chunk draw, as in
+fixed-k DSRL); --task dp_robomimic --dp_name <ckpt> uses a Diffusion Policy checkpoint (env.env_type=dp_robomimic).
+
     python scripts/cem_noise.py --task can --seed 1
 
 Search: CEM over w in R^(H*A) with a diagonal Gaussian N(mu, sigma^2), initialised at the prior
@@ -62,40 +65,46 @@ def cem_update(cands: np.ndarray, scores: np.ndarray, n_elite: int, min_std: flo
 
 
 class ConstantNoiseAgent:
-    """Agent stand-in for AdsrlCallback.evaluate: decodes every chunk with x_T = w (k = 0)."""
+    """Agent stand-in for AdsrlCallback.evaluate: decodes every chunk with noise w at step k."""
 
-    def __init__(self, steered, w: np.ndarray):
-        self.steered, self.w = steered, np.asarray(w, dtype=np.float32)
-        self.last_k, self.last_probs = 0, None
+    def __init__(self, steered, w: np.ndarray, k: int = 0):
+        self.steered, self.w, self.k = steered, np.asarray(w, dtype=np.float32), int(k)
+        self.last_k, self.last_probs = self.k, None
         self.last_w = None
 
     def predict_diffused(self, obs, deterministic=True):
         W = np.broadcast_to(self.w, (len(obs), self.w.size))
         self.last_w = np.array(W)
-        return self.steered(obs, 0, self.last_w).reshape(len(obs), -1).cpu().numpy(), None
+        return self.steered(obs, self.k, self.last_w).reshape(len(obs), -1).cpu().numpy(), None
 
 
 @torch.no_grad()
-def run_episodes(env, steered, W: np.ndarray, n_chunks: int, rew_offset: float, use_flag: bool = False) -> np.ndarray:
+def run_episodes(env, steered, W: np.ndarray, n_chunks: int, rew_offset: float, use_flag: bool = False, k: int = 0) -> np.ndarray:
     """One episode per env with constant noise W[i] in env i (same protocol as AdsrlCallback.evaluate).
     Returns success per env."""
     obs = env.reset()
     success = np.zeros(len(W), dtype=bool)
     for _ in range(n_chunks):
-        action = steered(obs, 0, W).reshape(len(W), -1).cpu().numpy()
+        action = steered(obs, k, W).reshape(len(W), -1).cpu().numpy()
         obs, reward, _, infos = env.step(action)
         success |= train_adsrl.chunk_success(reward, infos, rew_offset, use_flag)
     return success
 
 
-def load_cfg(task, seed, logdir, device, overrides=()):
+def load_cfg(task, seed, logdir, device, overrides=(), k=0, dp_name=None):
     cfg = OmegaConf.load(os.path.join(ROOT, "cfg", "adsrl", f"{task}.yaml"))
     cfg.merge_with_dotlist(list(overrides))
+    if dp_name is not None:  # shapes/episode length from the Diffusion Policy checkpoint, as train_adsrl.main
+        from adsrl.dp_robomimic import load_info
+
+        info = load_info(dp_name)
+        cfg.dp_name, cfg.obs_dim, cfg.action_dim, cfg.act_steps = dp_name, info["To"] * info["Do"], info["A"], info["H"]
+        cfg.env.exec_steps, cfg.env.max_episode_steps = info["n_action_steps"], info["max_steps"]
     for key in ["base_policy_path", "offline_data_path", "dppo_path", "normalization_path"]:
         if cfg.get(key) is not None:
             cfg[key] = train_adsrl.abs_path(cfg[key])
     cfg.seed, cfg.logdir, cfg.log_dir, cfg.name = seed, logdir, logdir, f"cem_s{seed}"
-    cfg.steer.mode, cfg.steer.k = "cem", 0
+    cfg.steer.mode, cfg.steer.k = "cem", int(k)
     cfg.device = cfg.model.device = device
     cfg.use_wandb = False
     OmegaConf.resolve(cfg)
@@ -103,6 +112,13 @@ def load_cfg(task, seed, logdir, device, overrides=()):
 
 
 def make_vec(cfg, n, furniture_venv=None):
+    if train_adsrl.env_type(cfg) == "dp_robomimic":
+        from stable_baselines3.common.vec_env import SubprocVecEnv
+
+        from adsrl.dp_robomimic import load_info, make_dp_env_fn
+
+        mk = make_dp_env_fn(load_info(cfg.dp_name), cfg.env.reward_offset)
+        return XTAugmentWrapper(SubprocVecEnv([mk] * n), cfg.act_steps, cfg.action_dim)
     if furniture_venv is not None:  # one IsaacGym sim per process: always the same env
         assert n == furniture_venv.num_envs, (n, furniture_venv.num_envs)
         return XTAugmentWrapper(furniture_venv, cfg.act_steps, cfg.action_dim)
@@ -123,7 +139,9 @@ def make_vec(cfg, n, furniture_venv=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--task", required=True, choices=["can", "square", "transport", "one_leg_low", "lamp_low", "round_table_low"])
+    p.add_argument("--task", required=True, choices=["can", "square", "transport", "one_leg_low", "lamp_low", "round_table_low", "dp_robomimic"])
+    p.add_argument("--k", type=int, default=0, help="window study: DDIM step at which the constant noise is injected")
+    p.add_argument("--dp_name", default=None, help="window study: Diffusion Policy checkpoint for --task dp_robomimic")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--pop", type=int, default=16, help="candidates per iteration")
     p.add_argument("--episodes_per_cand", type=int, default=8)
@@ -149,12 +167,13 @@ def main():
         print(f"{logdir} already finished (result.json); nothing to do", flush=True)
         return
     assert not os.path.exists(os.path.join(logdir, "eval_summary.csv")), f"{logdir} already has results"
-    cfg = load_cfg(args.task, args.seed, logdir, args.device, args.set)
+    cfg = load_cfg(args.task, args.seed, logdir, args.device, args.set, k=args.k, dp_name=args.dp_name)
     if args.ddim_steps is not None:
         cfg.model.ddim_steps = args.ddim_steps
     rng = np.random.default_rng(args.seed)
     torch.manual_seed(args.seed)
     furniture = train_adsrl.env_type(cfg) == "furniture"
+    use_flag = train_adsrl.env_type(cfg) in ("furniture", "avoid", "dp_robomimic")
     furniture_venv = None
     if furniture:  # create the sim before torch initializes CUDA; it serves the search and the final eval
         from adsrl.furniture_env import make_furniture_vec_env
@@ -173,10 +192,12 @@ def main():
 
     base_model = hydra.utils.instantiate(OmegaConf.create(OmegaConf.to_container(cfg.model, resolve=True))).eval()
     steered = SteeredBasePolicy(base_model, cfg.obs_dim, cfg.act_steps, cfg.action_dim)
-    D, clip = cfg.act_steps * cfg.action_dim, float(cfg.model.randn_clip_value)
-    steps = cfg.env.max_episode_steps / cfg.act_steps
-    n_chunks = int(np.ceil(steps)) if furniture else int(steps)
-    steps_per_round = args.n_envs * n_chunks * cfg.act_steps
+    D, clip = cfg.act_steps * cfg.action_dim, float(cfg.model.get("randn_clip_value", 3))  # dp_adapter uses 3
+    ex = train_adsrl.exec_steps(cfg)
+    steps = cfg.env.max_episode_steps / ex
+    n_chunks = int(np.ceil(steps))
+    steps_per_round = args.n_envs * n_chunks * ex
+    assert 0 <= args.k < steered.K, (args.k, steered.K)
     if args.budget_env_steps is not None:
         args.iters = max(1, int(args.budget_env_steps // (steps_per_round * (slots // args.n_envs))))
         print(f"budget {args.budget_env_steps:.3g} env steps -> {args.iters} CEM iterations", flush=True)
@@ -199,7 +220,7 @@ def main():
         for r in range(slots // args.n_envs):
             idx = slot_cand[r * args.n_envs : (r + 1) * args.n_envs]
             succ[r * args.n_envs : (r + 1) * args.n_envs] = run_episodes(
-                env, steered, cands[idx], n_chunks, cfg.env.reward_offset, use_flag=furniture
+                env, steered, cands[idx], n_chunks, cfg.env.reward_offset, use_flag=use_flag, k=args.k
             )
             env_steps += steps_per_round
         scores = np.bincount(slot_cand, weights=succ, minlength=args.pop) / args.episodes_per_cand
@@ -231,15 +252,19 @@ def main():
     eval_env.seed(args.seed + 10_000)
     if furniture:
         norm = {"obs_min": furniture_venv.obs_min, "obs_max": furniture_venv.obs_max}
+    elif train_adsrl.env_type(cfg) == "dp_robomimic":
+        from adsrl.dp_robomimic import load_info, obs_bounds
+
+        norm = obs_bounds(load_info(cfg.dp_name))
     else:
         norm = np.load(cfg.normalization_path)
     wall = time.time() - t0
     cb = train_adsrl.AdsrlCallback(cfg, eval_env, steered, norm["obs_min"], norm["obs_max"], None,
                                    state={"env_steps": env_steps, "wall_s": wall, "gpu_s": wall / runs_per_gpu})  # fmt: skip
-    cb.model = ConstantNoiseAgent(steered, w)
+    cb.model = ConstantNoiseAgent(steered, w, args.k)
     res = cb.evaluate(deterministic=True, dump=True)
     eval_env.close()
-    out = {"task": args.task, "seed": args.seed, "env_steps": env_steps, "final_success": res["success"],
+    out = {"task": args.task, "dp_name": args.dp_name, "k": args.k, "seed": args.seed, "env_steps": env_steps, "final_success": res["success"],
            "se": float(np.sqrt(res["success"] * (1 - res["success"]) / args.final_episodes)),
            "wall_s": round(time.time() - t0, 1), "gpu_s": round((time.time() - t0) / runs_per_gpu, 1)}  # fmt: skip
     with open(os.path.join(logdir, "result.json"), "w") as f:

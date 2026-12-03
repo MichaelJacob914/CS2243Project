@@ -128,8 +128,14 @@ def env_type(cfg) -> str:
     """cfg.env.env_type: robomimic (default; SubprocVecEnv + separate eval envs) | furniture (one
     IsaacGym FurnitureVecEnv, also used for evals)."""
     t = cfg.env.get("env_type", "robomimic")
-    assert t in ("robomimic", "furniture"), t
+    assert t in ("robomimic", "furniture", "avoid", "dp_robomimic"), t
     return t
+
+
+def exec_steps(cfg) -> int:
+    """Env steps executed per agent step. cfg.act_steps is the model horizon (x_T / steering-noise size); they differ
+    only for Diffusion Policy checkpoints (horizon 16, 8 executed)."""
+    return int(cfg.env.get("exec_steps") or cfg.act_steps)
 
 
 def run_info(cfg):
@@ -229,18 +235,19 @@ class AdsrlCallback(BaseCallback):
         self.steered = steered
         self.obs_min, self.obs_max = obs_min, obs_max
         self.wandb = wandb_run
-        self.act_steps = cfg.act_steps
+        self.act_steps = exec_steps(cfg)
         self.n_train = cfg.env.n_envs
         self.n_eval = cfg.env.n_eval_envs
         self.rew_offset = cfg.env.reward_offset
         # furniture: eval_env is the training env (one IsaacGym sim per process); evals run whole
         # lockstep episodes of ceil(max_episode_steps / act_steps) chunks, at episode boundaries.
         self.shared_env = env_type(cfg) == "furniture"
+        self.use_flag = env_type(cfg) in ("furniture", "avoid", "dp_robomimic")  # success from info["chunk_success"]
         if self.shared_env:
-            self.max_steps = math.ceil(cfg.env.max_episode_steps / cfg.act_steps)
+            self.max_steps = math.ceil(cfg.env.max_episode_steps / self.act_steps)
             assert cfg.eval_interval % self.max_steps == 0, (cfg.eval_interval, self.max_steps)
         else:
-            self.max_steps = int(cfg.env.max_episode_steps / cfg.act_steps)
+            self.max_steps = math.ceil(cfg.env.max_episode_steps / self.act_steps)
         self.log_freq = self.max_steps
         self.log_stdout = bool(cfg.get("log_train_stdout", False))  # also print train throughput lines
         self.eval_freq = cfg.eval_interval
@@ -294,7 +301,7 @@ class AdsrlCallback(BaseCallback):
                 self.ep_rewards.append(info["episode"]["r"])
                 self.ep_lengths.append(info["episode"]["l"])
         rew = self.locals["rewards"]
-        self.ep_success[chunk_success(rew, self.locals["infos"], self.rew_offset, self.shared_env)] = 1
+        self.ep_success[chunk_success(rew, self.locals["infos"], self.rew_offset, self.use_flag)] = 1
         self.ep_completed[self.locals["dones"]] = 1
         self.env_steps += self.act_steps * self.model.n_envs
 
@@ -383,7 +390,7 @@ class AdsrlCallback(BaseCallback):
                 w = agent.last_w if agent.last_w is not None else np.full_like(action, np.nan)
                 probs = getattr(agent, "last_probs", None)
                 next_obs, reward, done, info = env.step(action)
-                succ = chunk_success(reward, info, self.rew_offset, self.shared_env)
+                succ = chunk_success(reward, info, self.rew_offset, self.use_flag)
                 first_success[(first_success < 0) & succ] = t
                 dists.append(np.linalg.norm(action - base, axis=-1))
                 ks.append(k)
@@ -497,6 +504,20 @@ def main(cfg):
         raise FileExistsError(f"{ckpt_path} exists; pass resume=true or a different name=")
 
     n_env = cfg.env.n_envs
+    dp_info = None
+    if env_type(cfg) == "dp_robomimic":
+        # shapes and episode length come from the Diffusion Policy checkpoint
+        from omegaconf import open_dict
+
+        from adsrl.dp_robomimic import load_info
+
+        dp_info = load_info(cfg.dp_name)
+        with open_dict(cfg):
+            cfg.obs_dim = dp_info["To"] * dp_info["Do"]
+            cfg.action_dim = dp_info["A"]
+            cfg.act_steps = dp_info["H"]
+            cfg.env.exec_steps = dp_info["n_action_steps"]
+            cfg.env.max_episode_steps = dp_info["max_steps"]
     furniture = env_type(cfg) == "furniture"
     if furniture:
         # IsaacGym: create the sim before torch initializes CUDA in this process; evals share it
@@ -549,6 +570,31 @@ def main(cfg):
             env = BaseActionObsWrapper(env, steered)
         eval_env = env
         norm = {"obs_min": furniture_venv.obs_min, "obs_max": furniture_venv.obs_max}
+    elif dp_info is not None:
+        from stable_baselines3.common.vec_env import VecMonitor
+
+        from adsrl.dp_robomimic import make_dp_env_fn, obs_bounds
+
+        mk = make_dp_env_fn(dp_info, cfg.env.reward_offset)
+        env = XTAugmentWrapper(VecMonitor(SubprocVecEnv([mk] * n_env)), cfg.act_steps, cfg.action_dim)
+        env.seed(cfg.seed + 1)
+        eval_env = XTAugmentWrapper(VecMonitor(SubprocVecEnv([mk] * cfg.env.n_eval_envs)), cfg.act_steps, cfg.action_dim)
+        eval_env.seed(cfg.seed + n_env + 1)
+        assert not residual, "residual mode not wired for dp_robomimic"
+        norm = obs_bounds(dp_info)
+    elif env_type(cfg) == "avoid":
+        from stable_baselines3.common.vec_env import VecMonitor
+
+        from adsrl.avoid_env import make_avoid_env_fn
+
+        env = XTAugmentWrapper(VecMonitor(SubprocVecEnv([make_avoid_env_fn(cfg, i) for i in range(n_env)])),
+                               cfg.act_steps, cfg.action_dim)
+        env.seed(cfg.seed + 1)
+        eval_env = XTAugmentWrapper(VecMonitor(SubprocVecEnv([make_avoid_env_fn(cfg, i) for i in range(cfg.env.n_eval_envs)])),
+                                    cfg.act_steps, cfg.action_dim)
+        eval_env.seed(cfg.seed + n_env + 1)
+        assert not residual, "residual mode not wired for avoid"
+        norm = np.load(cfg.normalization_path)
     else:
         from env_utils import ActionChunkWrapper, ObservationWrapperRobomimic, make_robomimic_env
 
@@ -653,11 +699,11 @@ def main(cfg):
         if cfg.train.init_rollout_steps > 0:
             t_init = time.time()
             collect_base_rollouts(model, env, cfg.train.init_rollout_steps, steered, residual=residual)
-            callback.env_steps = init_chunks * cfg.act_steps
+            callback.env_steps = init_chunks * exec_steps(cfg)
             if callback.log_stdout:
                 print(f"[init] {callback.env_steps} base-policy env steps in {time.time() - t_init:.1f}s", flush=True)
 
-    total_chunks = int(cfg.train.total_timesteps) // cfg.act_steps - init_chunks
+    total_chunks = int(cfg.train.total_timesteps) // exec_steps(cfg) - init_chunks
     remaining = total_chunks - model.num_timesteps
     if remaining > 0:
         # furniture: all n_envs episodes end on the same step, so SB3's per-4-episodes console dump would
