@@ -1,0 +1,35 @@
+[
+ {
+  "task": 9,
+  "init": 1,
+  "cond": "base",
+  "prompt": "put the yellow and white mug in the microwave and close it",
+  "instructed": "white_yellow_mug_1",
+  "redirect_target": "porcelain_mug_1",
+  "first_lifted": "white_yellow_mug_1",
+  "success": 0,
+  "steps": 130
+ },
+ {
+  "task": 9,
+  "init": 1,
+  "cond": "k0:646000",
+  "prompt": "put the yellow and white mug in the microwave and close it",
+  "instructed": "white_yellow_mug_1",
+  "redirect_target": "porcelain_mug_1",
+  "first_lifted": "white_yellow_mug_1",
+  "success": 0,
+  "steps": 160
+ },
+ {
+  "task": 9,
+  "init": 1,
+  "cond": "k9:926",
+  "prompt": "put the yellow and white mug in the microwave and close it",
+  "instructed": "white_yellow_mug_1",
+  "redirect_target": "porcelain_mug_1",
+  "first_lifted": "porcelain_mug_1",
+  "success": 0,
+  "steps": 140
+ }
+]

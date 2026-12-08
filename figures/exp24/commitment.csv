@@ -1,0 +1,45 @@
+series,k,k_norm,p_differs,se,n
+Avoid m1,0,0.0,0.655,0.0238,400
+Avoid m1,1,0.143,0.625,0.0242,400
+Avoid m1,2,0.286,0.6225,0.0242,400
+Avoid m1,3,0.429,0.565,0.0248,400
+Avoid m1,4,0.571,0.5275,0.025,400
+Avoid m1,5,0.714,0.4225,0.0247,400
+Avoid m1,6,0.857,0.2925,0.0227,400
+Avoid m1,7,1.0,0.1175,0.0161,400
+Avoid m2,0,0.0,0.6475,0.0239,400
+Avoid m2,1,0.143,0.615,0.0243,400
+Avoid m2,2,0.286,0.62,0.0243,400
+Avoid m2,3,0.429,0.5925,0.0246,400
+Avoid m2,4,0.571,0.515,0.025,400
+Avoid m2,5,0.714,0.4475,0.0249,400
+Avoid m2,6,0.857,0.285,0.0226,400
+Avoid m2,7,1.0,0.135,0.0171,400
+Avoid m3,0,0.0,0.6725,0.0235,400
+Avoid m3,1,0.143,0.695,0.023,400
+Avoid m3,2,0.286,0.68,0.0233,400
+Avoid m3,3,0.429,0.655,0.0238,400
+Avoid m3,4,0.571,0.64,0.024,400
+Avoid m3,5,0.714,0.515,0.025,400
+Avoid m3,6,0.857,0.405,0.0245,400
+Avoid m3,7,1.0,0.22,0.0207,400
+pi0.5 object (generic prompt),0,0.0,0.075,0.0186,200
+pi0.5 object (generic prompt),1,0.111,0.095,0.0207,200
+pi0.5 object (generic prompt),2,0.222,0.08,0.0192,200
+pi0.5 object (generic prompt),3,0.333,0.1,0.0212,200
+pi0.5 object (generic prompt),4,0.444,0.07,0.018,200
+pi0.5 object (generic prompt),5,0.556,0.07,0.018,200
+pi0.5 object (generic prompt),6,0.667,0.085,0.0197,200
+pi0.5 object (generic prompt),7,0.778,0.09,0.0202,200
+pi0.5 object (generic prompt),8,0.889,0.07,0.018,200
+pi0.5 object (generic prompt),9,1.0,0.055,0.0161,200
+pi0.5 spatial (generic prompt),0,0.0,0.125,0.0234,200
+pi0.5 spatial (generic prompt),1,0.111,0.13,0.0238,200
+pi0.5 spatial (generic prompt),2,0.222,0.085,0.0197,200
+pi0.5 spatial (generic prompt),3,0.333,0.12,0.023,200
+pi0.5 spatial (generic prompt),4,0.444,0.095,0.0207,200
+pi0.5 spatial (generic prompt),5,0.556,0.045,0.0147,200
+pi0.5 spatial (generic prompt),6,0.667,0.125,0.0234,200
+pi0.5 spatial (generic prompt),7,0.778,0.1,0.0212,200
+pi0.5 spatial (generic prompt),8,0.889,0.09,0.0202,200
+pi0.5 spatial (generic prompt),9,1.0,0.12,0.023,200

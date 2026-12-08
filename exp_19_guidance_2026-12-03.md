@@ -171,3 +171,21 @@ the unguided reference chunk (overhead vs base = cost of the guided steps).
   pass), so guiding all 10 steps roughly triples the sampling cost of guiding one.
   Grid jobs: all 20 pending on requeue (Priority).
 - [2026-12-03 evening] Robomimic counterpart (can, square, transport, td20; CPU): see exp_20_robomimic_guidance_2026-12-03.md.
+- [2026-12-03 evening] Grid interim (logs/exp19/grid_out; ~29%): step 0 never lowers the energy (E/E0 >= 1);
+  steps 2-9 give similar gains at matched first-chunk disp; the best late single step is within noise of all-steps
+  at +3-7% vs +33-55% sampler time; lambda for matched disp falls ~1000x from k2 to k9. Energy dominates: gated /
+  hover / reach give +.15..+.36 on swap and y0.3; "place" HURTS on y0.3 (base .31; reach all:180 .62; place all:180
+  .31): both fix reaching (lift .44 -> .73) but the post-lift basket attractor drops success|lifted .70 -> .27-.42.
+  Crashed GPU lines (robosuite EGL worker abort, exit -6; resume later with the retry-wrapped pi05_pack.sbatch):
+  y03-gated l2, swap-place l2.
+- [2026-12-03 22:40] Grid 99% (74,340 / 75,000; x0.5/xy resumed as 66001393 after an EGL worker abort; table and
+  figures logs/exp19/grid_out/). Mean paired gain over the two targets (.15 / .3):
+  k0 ~0 everywhere (-.14..+.10); the best single step is k9 in 11 of 20 (suite, energy) cells and k9 is within
+  ~.02 of the best single step in most; k9 vs all-steps: equal within noise in every cell (e.g. swap/reach .22 vs
+  .24, y0.3/gated .20 vs .21, x0.3/reach .09 vs .05), at +4% vs +52% median sampler time (k8-9 +9%, k5-9 +26%).
+  Gains depend on suite and energy: swap +.10..+.24, y0.3 +.05..+.26, x0.3 -.11..+.11, x0.5 +.04..+.09 (base .01).
+  CORRECTION: the interim "place hurts on y0.3" came from the first tasks only (task-major order); on all 10 tasks
+  y0.3/place is +.05..+.07, and place hurts on x0.3 instead (all -.11, k5-9 -.10; k2 +.01).
+- [2026-12-03 22:40] exp20 transport / td20 shared runs (65936377, 65936397) reach their 5 h limit with ~19-22 of 40
+  conditions; continuations e20-rm-transport-sh2 66001408 / e20-rm-td20-sh2 66001456 (afterany, 7 h) resume them.
+  The other session's afterok replicates (65938985, 65939024) will not start (afterok unmet); left untouched.

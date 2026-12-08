@@ -12,6 +12,10 @@ at matched strength (the robomimic counterpart of scripts/exp19/pi05_pipeline.py
 Energy: adsrl/guidance.py attractor per arm (adsrl/guidance_env.py GUIDE_TASKS) with the gate-fitted position scale
 (<gate dir>/gate_<task>.json), each arm's attractor on until its target object is lifted LIFT m.
 Settings: "k<j>" one step, "k<a>-<b>" steps a..b (DPPO order: 0 = noisiest), "all".
+exp23 branch-and-select (--select_ks / --select_n, off by default): condition "b<k>:<N>" draws N candidate chunks,
+candidate 0 = the unsteered chunk from x_T, candidates 1..N-1 re-noise the step-k input with fresh noise seeded
+(--seed, e, c, 99) (adsrl/sampler.steered_ddim_sample; k=0 = fresh x_T, plain best-of-N), and executes the one with
+the lowest attractor energy over the active arms (candidate 0 once every arm's attractor is off).
     python scripts/exp19/robomimic_guidance.py --task can --settings k0 k7 all --out <dir>"""
 
 import argparse
@@ -30,12 +34,15 @@ from tasks import load_policy  # noqa: E402
 
 from adsrl.guidance import attractor_energy, guided_ddim_sample, unnormalize_fn  # noqa: E402
 from adsrl.guidance_env import GUIDE_TASKS, LIFT, GuideVecEnv, normalization  # noqa: E402
+from adsrl.sampler import steered_ddim_sample  # noqa: E402
 
 
 def parse():
     p = argparse.ArgumentParser()
     p.add_argument("--task", required=True, choices=sorted(GUIDE_TASKS))
-    p.add_argument("--settings", nargs="+", required=True)
+    p.add_argument("--settings", nargs="*", default=[])
+    p.add_argument("--select_ks", type=int, nargs="*", default=[], help="exp23: branch-and-select at these steps")
+    p.add_argument("--select_n", type=int, nargs="*", default=[4], help="exp23: candidates per branch-and-select")
     p.add_argument("--targets", type=float, nargs="+", default=[0.05, 0.15, 0.4])
     p.add_argument("--no_base", action="store_true")
     p.add_argument("--episodes", type=int, default=300)
@@ -48,8 +55,26 @@ def parse():
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--calib_from", help="reuse calib.json from this run dir (replicate seeds at the same lambdas)")
     p.add_argument("--gate", required=True, help="gate dir with gate_<task>.json (pos_scale)")
+    p.add_argument("--mcq_ckpt", default=None,
+                   help="exp28: select energy = -(mean - beta * std) logit of a scripts/exp27/mc_critic.py success "
+                        "ensemble (Q of the base policy from its own rollouts), on every chunk; replaces the attractor")
+    p.add_argument("--mcq_beta", type=float, default=0.0)
     p.add_argument("--out", required=True)
     return p.parse_args()
+
+
+def is_select(setting):
+    return setting.startswith("b") and setting != "base"
+
+
+def parse_select(setting):
+    """'b3:8' -> (3, 8)."""
+    k, n = setting[1:].split(":")
+    return int(k), int(n)
+
+
+def cond_name(setting, lam):
+    return setting if setting == "base" or is_select(setting) else f"{setting}:{lam:g}"
 
 
 def mask_of(setting, K):
@@ -71,7 +96,12 @@ class Guide:
         self.unnorm = unnormalize_fn(nz["action_min"], nz["action_max"])
         self.pos_scale = json.load(open(os.path.join(a.gate, f"gate_{a.task}.json")))["pos_scale"]
         self.dims = [d for _, _, d in self.spec["arms"]]
-        self.alpha = a.alpha
+        self.alpha, self.seed = a.alpha, a.seed
+        self.q = None
+        if getattr(a, "mcq_ckpt", None):  # exp28
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "exp27"))
+            from mc_critic import load as load_mcq
+            self.q = load_mcq(a.mcq_ckpt, a.mcq_beta)
 
     def x_T(self, seed, eps, chunks):
         return torch.tensor(np.stack([np.random.default_rng([seed, e, c]).standard_normal((self.H, self.model.action_dim))
@@ -89,6 +119,34 @@ class Guide:
         disp = (self.unnorm(a_g) - self.unnorm(a_u)).norm(dim=-1).mean(dim=1)
         with torch.no_grad():
             return a_g.numpy(), disp.numpy(), Eall(a_g).numpy(), Eall(a_u).numpy(), applied.numpy()
+
+    @torch.no_grad()
+    def select(self, obs, pos, active, x_T, k, n, eps, chunks):
+        """Branch-and-select at step k with n candidates (see the module docstring). Returns the tuple of __call__:
+        (executed chunk, its action change vs candidate 0, its energy, candidate 0's energy, selected != 0)."""
+        B, H, A = x_T.shape
+        eef = torch.tensor(np.stack([[p[e] for e, _, _ in self.spec["arms"]] for p in pos])).repeat_interleave(n, 0)
+        tgt = torch.tensor(np.stack([[p[t] for _, t, _ in self.spec["arms"]] for p in pos])).repeat_interleave(n, 0)
+        act = torch.tensor(np.asarray(active, np.float32))
+        w = torch.tensor(np.stack([np.random.default_rng([self.seed, e, c, 99]).standard_normal((n, H, A))
+                                   for e, c in zip(eps, chunks)]), dtype=torch.float32)
+        w[:, 0] = x_T  # candidate 0: at k=0 the input is replaced by w, so w = x_T reproduces the unsteered chunk
+        kk = torch.full((B, n), k, dtype=torch.long)
+        kk[:, 0] = 0
+        cond = {"state": torch.tensor(np.stack(obs)).repeat_interleave(n, 0)}
+        acts = steered_ddim_sample(self.model, cond, x_T.repeat_interleave(n, 0), kk.flatten(), w.flatten(0, 1))
+        e = attractor_energy(acts, self.unnorm, eef, tgt, act.repeat_interleave(n, 0), self.dims,
+                             self.pos_scale).view(B, n).numpy()
+        e_all = attractor_energy(acts, self.unnorm, eef, tgt, torch.ones(B * n, act.shape[1]), self.dims,
+                                 self.pos_scale).view(B, n).numpy()
+        if self.q is not None:  # exp28: learned success critic, on every chunk
+            e = e_all = (-self.q(cond["state"], acts)).view(B, n).numpy()
+            act = torch.ones_like(act)
+        acts = acts.view(B, n, H, A)
+        idx = np.where(act.numpy().any(1), e.argmin(1), 0)
+        sel = acts[torch.arange(B), torch.as_tensor(idx)]
+        disp = (self.unnorm(sel) - self.unnorm(acts[:, 0])).norm(dim=-1).mean(dim=1)
+        return sel.numpy(), disp.numpy(), e_all[np.arange(B), idx], e_all[:, 0], (idx > 0).astype(np.float32)
 
 
 def calibrate(g, venv, a):
@@ -120,12 +178,15 @@ def timing(g, venv, a):
     act = np.ones((len(ids), len(g.spec["arms"])), np.float32)
     x_T = g.x_T(a.seed + 9, ids, [0] * len(ids))
     out = {}
-    for s in ["base"] + a.settings:
-        g(obs, pos, act, x_T, s, 1.0)
+    sel = [f"b{k}:{n}" for n in a.select_n for k in a.select_ks]
+    for s in ["base"] + a.settings + sel:
+        call = (lambda: g.select(obs, pos, act, x_T, *parse_select(s), ids, [0] * len(ids))) if is_select(s) else (
+            lambda: g(obs, pos, act, x_T, s, 1.0))
+        call()
         ts = []
         for _ in range(5):
             t0 = time.time()
-            g(obs, pos, act, x_T, s, 1.0)
+            call()
             ts.append(time.time() - t0)
         out[s] = float(np.median(ts))
         print(f"[timing {s}] {out[s] * 1e3:.1f} ms per call (batch {len(ids)})", flush=True)
@@ -135,6 +196,8 @@ def timing(g, venv, a):
 def run_condition(g, venv, setting, lam, a):
     queue, live, rows = list(range(a.episodes)), {}, []
     max_steps = g.spec["max_steps"]
+    branch = is_select(setting)
+    k_sel, n_sel = parse_select(setting) if branch else (None, None)
     n_arms = len(g.spec["arms"])
 
     def start(i):
@@ -152,7 +215,12 @@ def run_condition(g, venv, setting, lam, a):
         act = np.array([[0.0 if l else 1.0 for l in ep["lifted"]] for ep in eps], np.float32)
         x_T = g.x_T(a.seed, [ep["e"] for ep in eps], [ep["chunk"] for ep in eps])
         t0 = time.time()
-        a_g, disp, eg, eu, applied = g([ep["obs"] for ep in eps], [ep["pos"] for ep in eps], act, x_T, setting, lam)
+        obs_b, pos_b = [ep["obs"] for ep in eps], [ep["pos"] for ep in eps]
+        if branch:
+            a_g, disp, eg, eu, applied = g.select(obs_b, pos_b, act, x_T, k_sel, n_sel, [ep["e"] for ep in eps],
+                                                  [ep["chunk"] for ep in eps])
+        else:
+            a_g, disp, eg, eu, applied = g(obs_b, pos_b, act, x_T, setting, lam)
         call_s = time.time() - t0
         res = venv.step_chunk(ids, list(a_g))
         for j, (i, ep) in enumerate(zip(ids, eps)):
@@ -169,7 +237,7 @@ def run_condition(g, venv, setting, lam, a):
                 ep["lifted"][r] = ep["lifted"][r] or float(pos[t][2]) > ep["z0"][r] + LIFT
             if success or ep["steps"] >= max_steps:
                 m = lambda x: float(np.mean(x)) if x else float("nan")  # noqa: E731
-                rows.append(dict(condition=f"{setting}:{lam:g}" if setting != "base" else "base", episode=ep["e"],
+                rows.append(dict(condition=cond_name(setting, lam), episode=ep["e"],
                                  success=int(success), steps=ep["steps"], lifted=int(all(ep["lifted"])),
                                  lifted_any=int(any(ep["lifted"])), active_chunks=ep["active_chunks"],
                                  disp=m(ep["disp"]), applied=m(ep["applied"]), energy_guided=m(ep["eg"]),
@@ -195,12 +263,13 @@ def main():
     if not os.path.exists(tp):
         json.dump(timing(g, venv, a), open(tp, "w"), indent=1)
     calib = json.load(open(cp))
-    conds = ([] if a.no_base else [("base", 0.0)]) + [(s, calib[s][str(t)]["lam"]) for t in a.targets
-                                                      for s in a.settings]
+    conds = ([] if a.no_base else [("base", 0.0)]) + [(f"b{k}:{n}", 0.0) for n in a.select_n
+                                                      for k in a.select_ks] + [
+        (s, calib[s][str(t)]["lam"]) for t in a.targets for s in a.settings]
     path = os.path.join(a.out, "episodes.csv")
     done = {r["condition"] for r in csv.DictReader(open(path))} if os.path.exists(path) else set()
     for s, lam in conds:
-        name = "base" if s == "base" else f"{s}:{lam:g}"
+        name = cond_name(s, lam)
         if name in done:
             continue
         t0 = time.time()

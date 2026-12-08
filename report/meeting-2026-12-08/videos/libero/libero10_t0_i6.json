@@ -1,0 +1,35 @@
+[
+ {
+  "task": 0,
+  "init": 6,
+  "cond": "base",
+  "prompt": "put both the alphabet soup and the tomato sauce in the basket",
+  "instructed": "alphabet_soup_1",
+  "redirect_target": "butter_1",
+  "first_lifted": "alphabet_soup_1",
+  "success": 0,
+  "steps": 120
+ },
+ {
+  "task": 0,
+  "init": 6,
+  "cond": "k0:646000",
+  "prompt": "put both the alphabet soup and the tomato sauce in the basket",
+  "instructed": "alphabet_soup_1",
+  "redirect_target": "butter_1",
+  "first_lifted": "",
+  "success": 0,
+  "steps": 250
+ },
+ {
+  "task": 0,
+  "init": 6,
+  "cond": "k9:926",
+  "prompt": "put both the alphabet soup and the tomato sauce in the basket",
+  "instructed": "alphabet_soup_1",
+  "redirect_target": "butter_1",
+  "first_lifted": "butter_1",
+  "success": 0,
+  "steps": 140
+ }
+]

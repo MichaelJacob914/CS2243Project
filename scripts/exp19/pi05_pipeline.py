@@ -25,7 +25,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from pi05_guidance import ENERGIES, QUERY_FREQ, Guided, energy_inputs, parse_condition, run_condition  # noqa: E402
+from pi05_guidance import (ENERGIES, QUERY_FREQ, Guided, Select, append_rows, energy_inputs,  # noqa: E402
+                           episode_target, parse_condition, policy_obs, run_condition)
 
 
 def parse():
@@ -33,7 +34,11 @@ def parse():
     p.add_argument("--suite", required=True)
     p.add_argument("--energy", default="reach", choices=sorted(ENERGIES))
     p.add_argument("--tasks", type=int, nargs="+", default=list(range(10)))
-    p.add_argument("--settings", nargs="+", required=True, help="k<j> | k<a>-<b> | all")
+    p.add_argument("--prompt", default=None, help="replace every task prompt with this one (generic prompt)")
+    p.add_argument("--settings", nargs="*", default=[], help="gradient guidance: k<j> | k<a>-<b> | all")
+    p.add_argument("--select_ks", type=int, nargs="*", default=[], help="branch-and-select at these steps")
+    p.add_argument("--select_n", type=int, nargs="*", default=[8], help="candidates per branch-and-select")
+    p.add_argument("--renoise_ks", type=int, nargs="*", default=[], help="energy-free re-noise at these steps (r<k>)")
     p.add_argument("--targets", type=float, nargs="+", default=[0.15, 0.3])
     p.add_argument("--no_base", action="store_true", help="skip the base condition (run by another line)")
     p.add_argument("--calib_states", type=int, default=10, help="also the number of parallel envs if > --n_envs")
@@ -50,11 +55,13 @@ def parse():
     return p.parse_args()
 
 
-def first_chunk_inputs(venv, tasks, n_states, num_envs_per_task):
+def first_chunk_inputs(venv, tasks, n_states, num_envs_per_task, energy, seed):
     """Observations of the first chunk on n_states start states spread over the tasks (init states 0, 1, ...)."""
     picks = [(j, i) for i in range(num_envs_per_task) for j in range(len(tasks))][:n_states]
-    obs = venv.reset(list(range(len(picks))), [int(venv.offsets[j] + i) for j, i in picks])
-    eps = [dict(obs=o, obj=o["interest"][0], lifted=False) for o in obs]
+    gs = [int(venv.offsets[j] + i) for j, i in picks]
+    obs = venv.reset(list(range(len(picks))), gs)
+    eps = [dict(obs=o, obj=episode_target(o, energy, seed, tasks[j], g), lifted=False)
+           for o, (j, _), g in zip(obs, picks, gs)]
     return obs, eps
 
 
@@ -66,8 +73,9 @@ def calibrate(guided, obs, eps, a, num_steps):
     active = np.ones_like(active)  # first chunk: every energy is on
 
     def probe(setting, lam):
-        a_g, a_u, e_g, e_u, _ = guided([o["pi0"] for o in obs], x_T, *parse_condition(f"{setting}:{lam}", num_steps),
-                                       a.alpha, eef, target, active, weight)
+        a_g, a_u, e_g, e_u, _ = guided([policy_obs(o, a.prompt) for o in obs], x_T,
+                                       *parse_condition(f"{setting}:{lam}", num_steps), a.alpha, eef, target, active,
+                                       weight)
         disp = float(np.linalg.norm(a_g[:, :QUERY_FREQ] - a_u[:, :QUERY_FREQ], axis=-1).mean())
         return disp, float(np.mean(e_g) / np.mean(e_u))
 
@@ -95,7 +103,7 @@ def timing(guided, obs, eps, a, num_steps):
     res = {}
     for setting in ["base"] + a.settings:
         cond = "base" if setting == "base" else f"{setting}:100"
-        args = ([o["pi0"] for o in obs], x_T, *parse_condition(cond, num_steps), a.alpha, eef, target,
+        args = ([policy_obs(o, a.prompt) for o in obs], x_T, *parse_condition(cond, num_steps), a.alpha, eef, target,
                 np.ones_like(active), weight)
         guided(*args)  # compile / warm up
         ts = []
@@ -122,14 +130,16 @@ def main():
                                  with_objects=True, cache_one=True)
     calib_path, time_path = os.path.join(a.out, "calib.json"), os.path.join(a.out, "timing.json")
     if not (os.path.exists(calib_path) and os.path.exists(time_path)):
-        obs, eps = first_chunk_inputs(venv, a.tasks, a.calib_states, n_per_task)
+        obs, eps = first_chunk_inputs(venv, a.tasks, a.calib_states, n_per_task, a.energy, a.seed)
         if not os.path.exists(calib_path):
             json.dump(calibrate(guided, obs, eps, a, pi0.num_steps), open(calib_path, "w"), indent=1)
         if not os.path.exists(time_path):
             json.dump(timing(guided, obs, eps, a, pi0.num_steps), open(time_path, "w"), indent=1)
     calib = json.load(open(calib_path))
-    conds = ([] if a.no_base else ["base"]) + [f"{s}:{calib[s][str(t)]['lam']:g}" for t in a.targets
-                                               for s in a.settings]
+    conds = (([] if a.no_base else ["base"]) + [f"b{k}:{n}" for n in a.select_n for k in a.select_ks]
+             + [f"r{k}" for k in a.renoise_ks] + [f"{s}:{calib[s][str(t)]['lam']:g}" for t in a.targets
+                                                   for s in a.settings])
+    select = Select(pi0)
 
     path = os.path.join(a.out, "episodes.csv")
     done = {(r["condition"], int(r["task"])) for r in csv.DictReader(open(path))} if os.path.exists(path) else set()
@@ -139,13 +149,8 @@ def main():
             if (cond, task) in done:
                 continue
             items = [(task, int(venv.offsets[j] + i)) for i in range(a.init_lo, a.init_hi)]
-            rows = run_condition(venv, guided, cond, items, a)
-            new = not os.path.exists(path)
-            with open(path, "a", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=list(rows[0]))
-                if new:
-                    w.writeheader()
-                w.writerows(rows)
+            rows = run_condition(venv, guided, cond, items, a, select)
+            append_rows(path, rows)
         print(f"[task {task}] done ({time.time() - t0:.0f}s this start)", flush=True)
     for cond in conds:
         rows = [r for r in csv.DictReader(open(path)) if r["condition"] == cond]

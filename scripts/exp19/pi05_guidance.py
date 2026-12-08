@@ -39,6 +39,7 @@ ENERGIES = {
     "gated": f"reach, off within {GATE} m of the object",
     "hover": f"attractor to {HOVER} m above the object until within {HOVER_XY} m horizontally or lifted",
     "place": f"reach until lifted, then attractor to {PLACE_Z} m above the basket",
+    "redirect": "reach to a NON-instructed object (seeded per episode) until it is lifted; the episode ends then",
 }
 
 
@@ -46,6 +47,7 @@ def parse():
     p = argparse.ArgumentParser()
     p.add_argument("--suite", required=True)
     p.add_argument("--tasks", type=int, nargs="+", required=True)
+    p.add_argument("--prompt", default=None, help="replace every task prompt with this one")
     p.add_argument("--conditions", nargs="+", required=True,
                    help="base | k<j>:<lambda> | k<a>-<b>:<lambda> | all:<lambda>")
     p.add_argument("--energy", default="reach", choices=sorted(ENERGIES))
@@ -82,7 +84,7 @@ def energy_inputs(energy, eps):
         eef, objs = e["obs"]["state"][:3], e["obs"]["objects"]
         obj = objs[e["obj"]]
         w, on, tgt = np.ones(3), not e["lifted"], obj
-        if energy == "xy":
+        if energy == "xy":  # "redirect" is reach with e["obj"] = the redirect object
             w = np.array([1.0, 1.0, 0.0])
         elif energy == "gated":
             on = on and np.linalg.norm(eef - obj) > GATE
@@ -129,18 +131,94 @@ class Guided:
         return env(a_g), env(a_u), e_g, e_u, applied
 
 
-def run_condition(venv, guided, cond, items, a):
-    """items: [(task, global init index)]. Returns one dict per episode."""
-    mask, lam = parse_condition(cond, guided.pi0.num_steps)
+def policy_obs(obs, prompt=None):
+    """The pi0.5 input of an env observation, with the task prompt replaced by `prompt` when given (exp21: a generic
+    prompt that leaves the choice of object to the policy's noise)."""
+    return obs["pi0"] if prompt is None else dict(obs["pi0"], prompt=prompt)
+
+
+def episode_target(obs, energy, seed, task, g):
+    """Object the attractor pulls to: the instructed object, or for "redirect" a non-instructed, non-basket object
+    drawn with a seed fixed by (seed, task, init index)."""
+    instr = obs["interest"][0]
+    if energy != "redirect":
+        return instr
+    others = sorted(o for o in obs["objects"]  # skip the "<obj>_to_robot0_eef" relative vectors
+                    if o != instr and "basket" not in o and not o.endswith("_to_robot0_eef"))
+    return others[np.random.default_rng([seed, task, g, 7]).integers(len(others))]
+
+
+def append_rows(path, rows):
+    """Append episode rows to a csv; an existing file keeps its header (columns added later are dropped there)."""
+    if os.path.exists(path):
+        with open(path, newline="") as f:
+            fields = next(csv.reader(f))
+    else:
+        fields = list(rows[0])
+    with open(path, "a", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        if f.tell() == 0:
+            w.writeheader()
+        w.writerows(rows)
+
+
+class Select:
+    """Branch-and-select (no gradients): candidate 0 is the unsteered chunk from x_T; candidates 1..n-1 re-noise the
+    flow at step k with fresh noise (SteeredPi0's steering at k, i.e. branches of the same denoising path; k = 0
+    draws fresh x_T, plain best-of-n). Each candidate's executed chunk is scored with the attractor energy; the
+    lowest is executed (the unsteered one where the energy is off). With force=True candidate 1 is always executed:
+    the energy-free re-noising at k ("r<k>"), which measures how much the outcome is still open at step k."""
+
+    def __init__(self, pi0):
+        from adsrl_pi0.guidance import POS_SCALE
+
+        self.pi0, self.pos_scale = pi0, POS_SCALE
+
+    def energy(self, acts, eef, target, weight):
+        a = np.clip(acts[..., :QUERY_FREQ, :3], -1.0, 1.0)
+        X = eef[:, None, None, :] + self.pos_scale * np.cumsum(a, axis=2)
+        return 0.5 * np.sum(weight[:, None, None, :] * (X - target[:, None, None, :]) ** 2, axis=(2, 3))
+
+    def __call__(self, obs_list, x_T, k, n, eef, target, active, weight, force=False):
+        b, (H, A) = len(obs_list), x_T.shape[1:]
+        rng = np.random.default_rng(int(np.abs(x_T[:, 0, 0]).sum() * 1e6) % 2**32)
+        w = rng.standard_normal((b, n, H, A)).astype(np.float32)
+        w[:, 0] = x_T
+        kk = np.full((b, n), k, np.int32)
+        kk[:, 0] = 0
+        acts = self.pi0.infer([o for o in obs_list for _ in range(n)], np.repeat(x_T, n, axis=0),
+                              kk.reshape(-1), w.reshape(b * n, H, A)).reshape(b, n, H, -1)
+        e = self.energy(acts, eef, target, weight)  # (b, n)
+        idx = np.ones(b, int) if force else np.where(active > 0, e.argmin(axis=1), 0)
+        rows = np.arange(b)
+        return acts[rows, idx], acts[:, 0], e[rows, idx], e[:, 0], (idx > 0).astype(np.float32)
+
+
+def parse_select(cond):
+    """'b3:8' -> (k=3, n=8, force=False); 'r3' -> (k=3, n=2, force=True), the energy-free re-noise at step 3."""
+    if cond.startswith("r"):
+        return int(cond[1:]), 2, True
+    k, n = cond[1:].split(":")
+    return int(k), int(n), False
+
+
+def run_condition(venv, guided, cond, items, a, select=None):
+    """items: [(task, global init index)]. Returns one dict per episode. Conditions "b<k>:<n>" use `select`."""
+    branch = cond[0] in "br" and cond != "base"
+    mask, lam = (None, None) if branch else parse_condition(cond, guided.pi0.num_steps)
     H, A = guided.pi0.horizon, guided.pi0.action_dim
     queue, live, rows = list(items), {}, []
 
     def start(i):
         task, g = queue.pop(0)
         obs = venv.reset([i], [g])[0]
-        obj = obs["interest"][0]
+        instr = obs["interest"][0]
+        obj = episode_target(obs, a.energy, a.seed, task, g)
         live[i] = dict(task=task, g=g, obs=obs, obj=obj, z0=float(obs["objects"][obj][2]), steps=0, chunk=0,
-                       disp=[], applied=[], e_g=[], e_u=[], active_chunks=0, lifted=False, sample_s=[])
+                       disp=[], applied=[], e_g=[], e_u=[], active_chunks=0, lifted=False, sample_s=[],
+                       instr=instr, z0_instr=float(obs["objects"][instr][2]), lifted_instr=False,
+                       z0_all={o: float(p[2]) for o, p in obs["objects"].items() if not o.endswith("_to_robot0_eef")},
+                       first_lifted="")
 
     for i in range(min(venv.n, len(queue))):
         start(i)
@@ -152,8 +230,13 @@ def run_condition(venv, guided, cond, items, a):
         eef = np.stack([e["obs"]["state"][:3] for e in eps]).astype(np.float32)
         target, weight, active = energy_inputs(a.energy, eps)
         t0 = time.time()
-        a_g, a_u, e_g, e_u, applied = guided([e["obs"]["pi0"] for e in eps], x_T, mask, lam, a.alpha, eef, target,
-                                             active, weight)
+        if branch:
+            k, n, force = parse_select(cond)
+            a_g, a_u, e_g, e_u, applied = select([policy_obs(e["obs"], a.prompt) for e in eps], x_T, k, n, eef,
+                                                 target, active, weight, force=force)
+        else:
+            a_g, a_u, e_g, e_u, applied = guided([policy_obs(e["obs"], a.prompt) for e in eps], x_T, mask, lam,
+                                                 a.alpha, eef, target, active, weight)
         call_s = time.time() - t0
         results = venv.step_chunk(ids, [a_g[j, :QUERY_FREQ] for j in range(len(ids))])
         for j, (i, e) in enumerate(zip(ids, eps)):
@@ -167,11 +250,18 @@ def run_condition(venv, guided, cond, items, a):
                 e["e_u"].append(float(e_u[j]))
             e["obs"], e["steps"], e["chunk"] = obs, e["steps"] + n, e["chunk"] + 1
             e["lifted"] = e["lifted"] or float(obs["objects"][e["obj"]][2]) > e["z0"] + LIFT
+            e["lifted_instr"] = e["lifted_instr"] or float(obs["objects"][e["instr"]][2]) > e["z0_instr"] + LIFT
+            if not e["first_lifted"]:  # which object the policy picked up first (any object, 3 cm)
+                up = [o for o, z0 in e["z0_all"].items() if float(obs["objects"][o][2]) > z0 + LIFT]
+                e["first_lifted"] = up[0] if up else ""
             over = e["steps"] >= venv.max_steps or (a.max_chunks is not None and e["chunk"] >= a.max_chunks)
+            over = over or (a.energy == "redirect" and e["lifted"])  # redirect achieved: stop
             if success or over:
                 mean = lambda x: float(np.mean(x)) if x else float("nan")  # noqa: E731
                 rows.append(dict(condition=cond, task=e["task"], init=e["g"] - venv.offsets[venv.task_index(e["g"])],
                                  success=int(success), steps=e["steps"], lifted=int(e["lifted"]),
+                                 lifted_instr=int(e["lifted_instr"]), target_obj=e["obj"],
+                                 first_lifted=e["first_lifted"],
                                  active_chunks=e["active_chunks"], disp=mean(e["disp"]),
                                  applied=mean(e["applied"]), energy_guided=mean(e["e_g"]),
                                  energy_unguided=mean(e["e_u"]), sample_s=mean(e["sample_s"])))
@@ -200,12 +290,7 @@ def main():
                 continue
             items = [(task, int(venv.offsets[j] + i)) for i in range(a.init_lo, a.init_hi)]
             rows = run_condition(venv, guided, cond, items, a)
-            new = not os.path.exists(path)
-            with open(path, "a", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=list(rows[0]))
-                if new:
-                    w.writeheader()
-                w.writerows(rows)
+            append_rows(path, rows)
         rows = [r for r in csv.DictReader(open(path)) if r["condition"] == cond]
         m = lambda key: np.nanmean([float(r[key]) for r in rows])  # noqa: E731
         print(f"[{cond}] success {m('success'):.3f} disp {m('disp'):.4f} energy {m('energy_guided'):.4f} vs unguided "

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When should we steer? Steering frozen diffusion policies at one denoising step (2026-12-08)</title>
+<style>
+  :root { --ink:#1a1a19; --ink2:#5c5c58; --rule:#e4e4e0; --bg:#fbfbfa; --card:#ffffff; --blue:#1b64be; --orange:#d9601f;
+          --green:#0a7a26; --red:#c23434; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:32px 24px 80px; }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 6px; }
+  h2 { font-size:22px; margin:56px 0 8px; padding-top:20px; border-top:1px solid var(--rule); }
+  h3 { font-size:17px; margin:28px 0 6px; }
+  .byline { color:var(--ink2); font-size:14px; margin-bottom:22px; }
+  .lead { font-size:18px; }
+  .tldr { background:var(--card); border:1px solid var(--rule); border-left:4px solid var(--blue); border-radius:6px; padding:16px 20px; margin:18px 0 8px; }
+  .tldr ol { margin:6px 0 0; padding-left:22px; } .tldr li { margin:6px 0; }
+  figure { margin:18px 0 6px; background:var(--card); border:1px solid var(--rule); border-radius:6px; padding:12px; }
+  figure img, figure video { width:100%; height:auto; display:block; border-radius:3px; }
+  figcaption { font-size:14px; color:var(--ink2); margin-top:8px; }
+  table { border-collapse:collapse; margin:12px 0; font-size:14.5px; background:var(--card); }
+  th, td { border-bottom:1px solid var(--rule); padding:6px 12px; text-align:left; vertical-align:top; }
+  th { font-weight:600; background:#f3f3f1; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .good { color:var(--green); font-weight:600; } .bad { color:var(--red); font-weight:600; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; margin-right:6px; font-weight:600; }
+  .solid { background:#e3f2e6; color:#0a6a20; } .weak { background:#fdf0dc; color:#8a5200; } .neg { background:#fbe3e3; color:#9a2020; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:800px){ .two{grid-template-columns:1fr;} }
+  nav { font-size:14px; color:var(--ink2); margin:4px 0 0; } nav a { color:var(--blue); text-decoration:none; margin-right:12px; }
+  code { font-size:13px; background:#f0f0ed; padding:1px 4px; border-radius:3px; }
+  .note { font-size:14px; color:var(--ink2); }
+  ul.tight li { margin:3px 0; }
+.small{font-size:.88em;color:#5c5c58}
+</style>
+</head>
+<body>
+<main>
+
+<h1>When should we steer a frozen diffusion policy?</h1>
+<div class="byline">CS 2243 steering project · results through 2026-12-08 03:30 · for the 2026-12-08 meeting</div>
+
+<p class="lead">If we may intervene at only one denoising step k of a frozen diffusion or flow policy, which step should it be?
+The answer depends on how we steer. <b>Gradient guidance</b> needs one late step. For <b>branch-and-select</b>, the best
+step moves later as we draw more candidates, at a pace set by how easily the energy can be gamed. We can pick that step from 50 probe episodes.</p>
+
+<nav><a href="#setup">Setup</a><a href="#demos">Demos</a><a href="#select">Select: N×k law</a><a href="#value">Learned energy</a><a href="#nocritic">No-RL critic</a>
+<a href="#gradient">Gradient</a><a href="#family">Which family</a><a href="#rule">Choosing k</a><a href="#compute">Compute</a>
+<a href="#negative">Negative results</a><a href="#discuss">For discussion</a></nav>
+
+<div class="tldr"><b>Main results</b>
+<ol>
+<li><b>Gradient guidance: one late step is enough.</b> One step at the last denoising step matches or beats guiding at every
+step, at about 1/8 of the extra compute (π0.5 LIBERO; D3IL Avoid, 3 policies). Early steps do nearly nothing, even at λ 6.5×10⁵.</li>
+<li><b>Select: the noisiest branch step stops paying off as N grows, and the best step moves later.</b> This holds under three
+kinds of energy: a misspecified attractor, a collision-aware energy, and a <b>learned value −Q(s,a)</b>. With the hand-written energies on m1 / m2 the
+best step moves about one step later per doubling of N (N = 2 → 64); with learned critics the move is noisier. The more easily the energy is gamed,
+the sooner the noisiest step fails: on m2 / m3 gap 5 its gain peaks at N = 2–4 (attractor; on m3 it only falls), 4–8 (learned), 16 (collision-aware).</li>
+<li><b>A learned value works as an energy</b> with no hand-written task geometry: select with −Q matches or beats the
+hand-written collision-aware energy (within .01 or better) on all 6 cells where both were run (best critic per cell: +.50 to +.80 success over the unsteered policy).</li>
+<li><b>No RL needed (new tonight):</b> a critic fitted only on the frozen policy's own rollouts (4,000 episodes, outcome labels) is the best select energy we have.
+It matches or beats the DSRL critics on Avoid and <b>fixes robomimic square</b> (+.40, where the hand-written energy hurt at every step before the last),
+lifts can by +.47 and transport by +.26 (best cells of the grid; a fresh-seed replicate gives square +.31, can +.39). The N×k law holds for it on all 9 settings. Ensemble pessimism delays the collapse of early steps on Avoid but not on robomimic.</li>
+<li><b>The step can be chosen before deployment</b> by a two-probe rule (50 episodes). Mean regret is .01–.04 (including a prospective test on the new base-policy critic: .010), against .04–.08 for the better single rule and up to .28 for
+the worse, in 6 of 6 settings, with bootstrap CIs excluding zero.</li>
+<li><b>Select only helps where the policy's own noise still decides the outcome.</b> π0.5 has decided which object to pick before
+denoising starts (a fresh sample changes the object 4.5–12.5 % of the time), so select never redirects it (0/1200); gradient does.</li>
+</ol></div>
+
+<!-- ================================================================== SETUP -->
+<h2 id="setup">Setup</h2>
+<p>A frozen policy turns noise x<sub>T</sub> into an action chunk in K denoising steps (step 0 = noisiest). We intervene at one step k:</p>
+<figure>
+<svg viewBox="0 0 1000 300" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5c5c58"/></marker>
+        <marker id="ao" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#d9601f"/></marker></defs>
+  <text x="10" y="22" font-weight="600">Denoising chain of the frozen policy (Avoid: K = 8 DDIM steps; π0.5: 10 flow steps)</text>
+  <g>
+    <text x="22" y="72" fill="#5c5c58">noise x_T</text>
+    <line x1="95" y1="67" x2="130" y2="67" stroke="#5c5c58" marker-end="url(#ar)"/>
+    <g fill="#ffffff" stroke="#5c5c58">
+      <circle cx="150" cy="67" r="16"/><circle cx="230" cy="67" r="16"/><circle cx="310" cy="67" r="16"/><circle cx="390" cy="67" r="16"/>
+      <circle cx="470" cy="67" r="16"/><circle cx="550" cy="67" r="16"/><circle cx="630" cy="67" r="16"/><circle cx="710" cy="67" r="16"/></g>
+    <g text-anchor="middle" font-size="13"><text x="150" y="72">0</text><text x="230" y="72">1</text><text x="310" y="72">2</text><text x="390" y="72">3</text>
+      <text x="470" y="72">4</text><text x="550" y="72">5</text><text x="630" y="72">6</text><text x="710" y="72">7</text></g>
+    <g stroke="#5c5c58" marker-end="url(#ar)"><line x1="166" y1="67" x2="212" y2="67"/><line x1="246" y1="67" x2="292" y2="67"/><line x1="326" y1="67" x2="372" y2="67"/>
+      <line x1="406" y1="67" x2="452" y2="67"/><line x1="486" y1="67" x2="532" y2="67"/><line x1="566" y1="67" x2="612" y2="67"/><line x1="646" y1="67" x2="692" y2="67"/><line x1="726" y1="67" x2="772" y2="67"/></g>
+    <text x="780" y="72">action chunk → robot</text>
+    <text x="150" y="104" font-size="12" fill="#5c5c58" text-anchor="middle">noisiest</text><text x="710" y="104" font-size="12" fill="#5c5c58" text-anchor="middle">last</text>
+  </g>
+  <text x="10" y="150" font-weight="600" fill="#1b64be">Gradient guidance at step k</text>
+  <text x="10" y="172" fill="#3a3a38">nudge the sample down ∇E (energy E on the decoded chunk), at one step only.</text>
+  <text x="10" y="192" fill="#3a3a38">λ is set so the executed chunk moves by a fixed amount, so steps are compared at equal strength.</text>
+  <path d="M710,118 C700,135 690,140 680,145" stroke="#1b64be" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+  <text x="560" y="140" fill="#1b64be" font-size="13">−λ∇E at k = 7</text>
+  <text x="10" y="236" font-weight="600" fill="#d9601f">Branch-and-select at step k, N candidates</text>
+  <text x="10" y="258" fill="#3a3a38">re-noise the sample at step k N−1 times (candidate 0 = unsteered), finish each,</text>
+  <text x="10" y="278" fill="#3a3a38">score each chunk with E, execute the lowest. k = 0 is plain best-of-N.</text>
+  <g stroke="#d9601f" fill="none" stroke-width="1.6">
+    <path d="M390,83 C430,150 520,215 600,230" marker-end="url(#ao)"/><path d="M390,83 C440,160 530,245 600,262" marker-end="url(#ao)"/>
+    <path d="M390,83 C420,170 500,270 600,290" marker-end="url(#ao)"/></g>
+  <text x="610" y="234" fill="#d9601f" font-size="13">candidate 1 → E = 0.31</text>
+  <text x="610" y="266" fill="#d9601f" font-size="13">candidate 2 → E = 0.08  ✓ executed</text>
+  <text x="610" y="294" fill="#d9601f" font-size="13">… candidate N−1</text>
+</svg>
+<figcaption>The question: which k? Branching early gives very different candidates (more to choose from, but more off-support samples);
+branching late keeps the candidates close to what the policy would do anyway.</figcaption>
+</figure>
+
+<table>
+<tr><th>Policy (frozen)</th><th>Sampler</th><th>Task / energy</th><th>Success measure</th></tr>
+<tr><td>DPPO D3IL Avoid, m1 / m2 / m3 (3 pretrained policies)</td><td>DDIM, 8 steps</td><td>Reach a chosen gap (5–8) in the 3rd obstacle row. Energies: lateral attractor;
+attractor + obstacle barrier ("collision-aware"); learned value −Q(s,a)</td><td>reaching that gap, paired against base on the same 400 episodes and noise</td></tr>
+<tr><td>π0.5 (openpi), LIBERO object / spatial / 10</td><td>flow, 10 steps</td><td>End-effector attractor toward a chosen (possibly non-instructed) object</td><td>chosen object lifted 3 cm</td></tr>
+<tr><td>DPPO robomimic can / square / transport</td><td>DDIM</td><td>attractor toward the task object</td><td>task success</td></tr>
+</table>
+
+<!-- ================================================================== DEMOS -->
+<h2 id="demos">What it looks like (D3IL Avoid)</h2>
+<p>The robot (black dot) starts at the bottom and must pass three rows of obstacles to the finish line. The target is <b>gap 5</b>
+(leftmost gap of the third row). Light blue: the planned paths of the candidate chunks at each decision. Orange: the one executed.
+Every video replays a logged episode exactly, with the same noise, and the outcomes match the logged runs.</p>
+
+<figure><video src="videos/1_base_modes.mp4" controls loop muted autoplay playsinline></video>
+<figcaption><b>The frozen policy is multimodal.</b> Same start, same policy (m2), different noise → different gaps. Unsteered, m2 reaches gap 5
+in 21 % of episodes. Steering has to choose among behaviours the policy can already produce.</figcaption></figure>
+
+<figure><img src="figs/fan.png" alt="candidate fans at steps 0, 3, 5, 7">
+<figcaption><b>Why the branch step matters.</b> 64 candidates for the first chunk, branched at step 0, 3, 5 or 7. Early branching gives
+widely different chunks (more choice, more off-policy samples); late branching only perturbs the unsteered chunk.</figcaption></figure>
+
+<figure><video src="videos/2_when_to_branch.mp4" controls loop muted autoplay playsinline></video>
+<figcaption><b>When to branch depends on N.</b> Attractor energy (pull toward the x-position of gap 5), policy m2, episode 3.
+Unsteered: gap 7. Step 0 with N = 8: gap 5. Step 0 with N = 64: the energy is gamed: among 64 very different candidates, the lowest-energy one cuts through an obstacle → collision.
+Step 5 with N = 64: candidates stay close to the policy's own behaviour → gap 5. The inset zooms on the current chunk's candidates.
+Episode 3 was chosen to illustrate; over all 400 episodes the gap-5 rate is .21 unsteered, .60 at step 0 / N = 8, .03 at step 0 / N = 64
+(collisions .97), and .73 at step 5 / N = 64.</figcaption></figure>
+
+<!-- ================================================================== SELECT -->
+<h2 id="select">Select: the best step moves later as N grows, and the energy sets the pace</h2>
+<figure><img src="figs/energy_law.png" alt="best step and k0 gain vs N under four energies">
+<figcaption>m2 and m3, gap 5, the same 400 episodes, under four energies. Top: the best branch step at each N. Bottom: the gain of the noisiest step (k0).
+Under every energy, k0's gain eventually falls as N grows. It peaks at N = 2–4 for the attractor (on m3 it falls from N = 2), 4–8 for the two learned critics shown, and 16 for the collision-aware energy.</figcaption></figure>
+
+<div class="two">
+<div>
+<h3>Attractor only (misspecified)</h3>
+<p>m2 gap 5, gain over base (collision rate of k0):</p>
+<table>
+<tr><th class="num">N</th><th>best step</th><th class="num">best gain</th><th class="num">k0 gain</th></tr>
+<tr><td class="num">2</td><td>k0</td><td class="num">+.27</td><td class="num">+.27 (.25)</td></tr>
+<tr><td class="num">4</td><td>k0</td><td class="num">+.48</td><td class="num">+.48 (.26)</td></tr>
+<tr><td class="num">8</td><td>k3</td><td class="num">+.62</td><td class="num">+.39 (.39)</td></tr>
+<tr><td class="num">16</td><td>k4</td><td class="num">+.62</td><td class="num">+.09 (.70)</td></tr>
+<tr><td class="num">32</td><td>k5</td><td class="num">+.55</td><td class="num bad">−.08 (.87)</td></tr>
+<tr><td class="num">64</td><td>k5</td><td class="num">+.51</td><td class="num bad">−.18 (.97)</td></tr>
+</table>
+</div>
+<div>
+<h3>Collision-aware (aligned, but still gameable)</h3>
+<p>Same cell, attractor + obstacle barrier (margin .04):</p>
+<table>
+<tr><th class="num">N</th><th>best step</th><th class="num">best gain</th><th class="num">k0 gain</th></tr>
+<tr><td class="num">2</td><td>k0</td><td class="num">+.24</td><td class="num">+.24 (.21)</td></tr>
+<tr><td class="num">4</td><td>k0</td><td class="num">+.43</td><td class="num">+.43 (.16)</td></tr>
+<tr><td class="num">8</td><td>k0</td><td class="num">+.62</td><td class="num">+.62 (.08)</td></tr>
+<tr><td class="num">16</td><td>k1</td><td class="num">+.71</td><td class="num">+.68 (.09)</td></tr>
+<tr><td class="num">32</td><td>k2</td><td class="num">+.77</td><td class="num">+.48 (.31)</td></tr>
+<tr><td class="num">64</td><td>k3</td><td class="num good">+.78</td><td class="num">+.24 (.55)</td></tr>
+</table>
+</div></div>
+<ul class="tight">
+<li><span class="tag solid">replicated</span> Under the attractor energy the best step moves about one step later per doubling of N. That holds on a second noise seed (6 cells, N ≤ 16), on robomimic can (N 2/4/8/16 → k0/k1/k2/k3) and on held-out cells. Under the collision-aware energy the best step stays at k0–k1 up to N = 16 and moves later only at N = 32–64 (table above).</li>
+<li>A better-aligned energy moves the reversal to a larger N; it does not remove it. "Aligned" is a matter of degree (obstacle margin sweep: <code>figs/margin_sweep.png</code>).</li>
+<li>Reading: with many candidates and early branching, select reaches into the energy's tail, where low energy and task success come apart. Branching later keeps the chosen chunk close to the policy's own behaviour.</li>
+</ul>
+
+<figure><video src="videos/3_collision_aware.mp4" controls loop muted autoplay playsinline></video>
+<figcaption>Even the collision-aware energy is gamed at step 0 with N = 64 (the barrier only scores the planned path, so a candidate can thread between its margins). Step 3 with N = 64 reaches gap 5. Over 400 episodes: step 0 / N = 64 gains +.24 (collisions .55); step 3 / N = 64 gains +.78.</figcaption></figure>
+
+<!-- ================================================================== VALUE -->
+<h2 id="value">A general energy: the learned value E = −Q(s, a)</h2>
+<p>Hand-written energies need task geometry. A learned critic needs only a reward. We use the action critics of the DSRL runs (exp25),
+trained on the true Avoid reward. Two critics per cell differ in data coverage: DSRL at step 0 explores broad actions, DSRL at step 6 narrow ones.
+A gate confirmed the energy equals −Q of DSRL's own critic exactly.</p>
+<figure><video src="videos/4_learned_value.mp4" controls loop muted autoplay playsinline></video>
+<figcaption>Policy m3, critic from DSRL at step 6. No steering: gap 8. Step 0 with N = 4: gap 5. Step 0 with N = 64: the critic's errors are gamed → collision.
+Step 5 with N = 64: gap 5. Over 400 episodes: unsteered .19 at gap 5; step 0 gains +.42 at N = 4 but −.00 at N = 64 (collisions .82); step 5 / N = 64 gains +.36.</figcaption></figure>
+<figure><img src="figs/value_nk.png" alt="value energy N x k, gap 5"><figcaption>Gain vs N for each branch step (light = early). Gap 5, 3 policies × 2 critics.</figcaption></figure>
+
+<table>
+<tr><th>cell</th><th>critic source</th><th>k0 gain, N = 2 → peak → 64 (collisions at 64)</th><th class="num">best −Q select</th><th class="num">best collision-aware select</th></tr>
+<tr><td>m1 gap 5</td><td>DSRL k0 / k6</td><td>.29 → .54 → .51 (.19) / .34 → .56 → .23 (.51)</td><td class="num">+.72 / +.70</td><td class="num">+.72</td></tr>
+<tr><td>m2 gap 5</td><td>DSRL k0 / k6</td><td>.30 → .57 → .27 (.52) / .32 → .70 → .54 (.25)</td><td class="num">+.61 / +.77</td><td class="num">+.78</td></tr>
+<tr><td>m3 gap 5</td><td>DSRL k0 / k6</td><td>.39 → .77 → .69 (.12) / .21 → .42 → .00 (.82)</td><td class="num">+.80 / +.47</td><td class="num">+.76</td></tr>
+<tr><td>m1 gap 6</td><td>DSRL k0 / k6</td><td>.30 → .57 → .26 (.38) / .38 → .44 → .05 (.59)</td><td class="num">+.63 / +.60</td><td class="num">+.59–.61</td></tr>
+<tr><td>m2 gap 7</td><td>DSRL k0 / k6</td><td>.23 → .43 → .32 (.18) / .34 → .49 → .47 (.03)</td><td class="num">+.48 / +.50</td><td class="num">+.48 (ceiling)</td></tr>
+<tr><td>m3 gap 8</td><td>DSRL k0 / k6</td><td>.29 → .42 → .10 (.55) / .34 → .34 → −.18 (.83)</td><td class="num">+.57 / +.56</td><td class="num">+.51</td></tr>
+</table>
+<ul class="tight">
+<li><span class="tag solid">holds</span> k0's gain is lower at N = 64 than at its peak (N = 2–16) in 15 of 16 critic runs (incl. a critic-seed replicate on m1 / m2). The fall is not always monotone (m1 gap 5, k0 critic: .54 → .30 → .51). The one exception is m2 gap 7, where base already succeeds 50 % of the time and every method tops out near +.50.</li>
+<li><span class="tag solid">holds</span> Select with −Q matches (within .01) or beats the hand-written collision-aware energy on every cell tested.</li>
+<li><span class="tag weak">policy-dependent</span> The narrow-data critic is gamed sooner on m1 and m3 (all 5 critic pairs) but not on m2 (3 of 3 pairs reversed).</li>
+<li><span class="tag neg">weak</span> Gradient guidance on −Q is poor (≤ +.37): critic values rank on-support samples well, but critic gradients point off the data. Select beats it by +.24 to +.63 across the 6 runs.</li>
+</ul>
+<figure><img src="figs/value_nk_second.png" alt="value energy, second gap per policy"><figcaption>The other gap for each policy (m1 gap 6, m2 gap 7, m3 gap 8), with that cell's own DSRL critics.</figcaption></figure>
+
+<h2 id="nocritic">No RL needed: a critic of the frozen policy, fitted on its own rollouts</h2>
+<p><span class="tag weak">new, 2026-12-07 evening</span> The critics above come from DSRL. Here the critic needs no RL at all: roll out the
+<b>frozen</b> policy (4,000 episodes; 3,000 on transport), label every executed chunk with its episode's outcome (reached the target gap / task success),
+and fit Q<sup>π</sup>(s, a) = P(success | chunk a in state s, then the base policy) with a 5-member bootstrap ensemble of small MLPs.
+Selecting argmax Q<sup>π</sup> among the policy's own candidates is one step of policy improvement. Energy: −(mean − β·std) of the logits, on every chunk.
+Rollout and evaluation seeds are disjoint. Predictions were written before the runs (<code>exp_27_base_critic</code>, <code>exp_28_robomimic_value</code>).</p>
+<table>
+<tr><th>task</th><th class="num">unsteered</th><th class="num">best hand-written energy</th><th class="num">best DSRL critic</th><th class="num">best base-policy critic (k, N)</th></tr>
+<tr><td>Avoid m1 gap 5</td><td class="num">.26</td><td class="num">+.72</td><td class="num">+.72</td><td class="num"><b>+.74</b> (k3, 8)</td></tr>
+<tr><td>Avoid m2 gap 5</td><td class="num">.21</td><td class="num">+.78</td><td class="num">+.77</td><td class="num"><b>+.79</b> (k2, 8)</td></tr>
+<tr><td>Avoid m3 gap 5</td><td class="num">.19</td><td class="num">+.76</td><td class="num">+.80</td><td class="num"><b>+.82</b> (k1, 32)</td></tr>
+<tr><td>Avoid m1 gap 6</td><td class="num"></td><td class="num">+.59–.61</td><td class="num">+.63</td><td class="num"><b>+.64</b> (k5, 32)</td></tr>
+<tr><td>Avoid m2 gap 7</td><td class="num"></td><td class="num">+.48</td><td class="num">+.50</td><td class="num">+.50 (k1, 4)</td></tr>
+<tr><td>Avoid m3 gap 8</td><td class="num"></td><td class="num">+.51</td><td class="num">+.57</td><td class="num">+.57 (k1, 2)</td></tr>
+<tr><td>robomimic <b>square</b></td><td class="num">.465</td><td class="num">+.075 (only k7; every k &lt; 7 hurts)</td><td class="num">—</td><td class="num"><b>+.405</b> (k4, 64); 42/42 cells k &lt; 7 positive</td></tr>
+<tr><td>robomimic can</td><td class="num">.395</td><td class="num">+.36</td><td class="num">—</td><td class="num"><b>+.47</b> (k2, 8)</td></tr>
+<tr><td>robomimic transport</td><td class="num">.155</td><td class="num">+.105</td><td class="num">—</td><td class="num"><b>+.26</b> (k5 N4, k8 N16)</td></tr>
+</table>
+<p class="small">Avoid: 400 episodes per cell (se ≈ .02); robomimic: 200 (se ≈ .04). Gains are paired with the unsteered episodes (same seeds).
+Hand-written = collision-aware energy on Avoid, end-effector attractor on robomimic. Transport's simulator is not bit-reproducible across jobs (unsteered episodes agree 85 %), so its pairing is weaker.</p>
+<figure><img src="figs/robomimic_critic.png" alt="robomimic: attractor vs base-policy critic"><figcaption>Gain vs N for each branch step (light = early). Top: hand-written attractor (exp23). Bottom: base-policy success critic (exp28, β = 0; square / can to N = 64, transport to N = 32 at k 0 / 5 / 8 / 11 / 16).</figcaption></figure>
+<figure><img src="figs/avoid_mc_critic.png" alt="Avoid: base-policy MC critic"><figcaption>The six Avoid cells with the base-policy critic (exp27, β = 0).</figcaption></figure>
+<ul class="tight">
+<li><span class="tag solid">holds</span> <b>The base-policy critic is the best select energy we have</b>: ≥ the best DSRL critic on 4 of 6 Avoid cells and within .005 on the other 2, and it fixes robomimic square, where the attractor failed. Square's failure was the energy, not select.</li>
+<li><span class="tag solid">holds</span> <b>The N×k law holds for it</b>: on all 6 Avoid cells and 3 robomimic tasks, k0's gain at the largest N is below its peak, and the best step at the largest N is later than at N = 2 (Avoid: e.g. m2 gap 7 k0 → k6; m3 gap 8 k1 → k7; robomimic square k2 → k4, can k1 → k3, transport k5 → k8 → k11 at N = 8 → 16 → 32). On robomimic k0 falls more slowly than on Avoid (N = 4 → 64: square .32 → .20, can .46 → .16; transport N = 4 → 32: .225 → .01).</li>
+<li><span class="tag solid">holds</span> <b>On-policy data is narrow, so k0 collapses at large N</b> (k0 at N = 64 below the DSRL k0 critic's in 5/6 Avoid cells).</li>
+<li><span class="tag weak">mixed</span> <b>Ensemble pessimism (β = 1)</b> delays the collapse on Avoid (k0 at N = 64 rises in 5/6 cells, by up to +.30, peak within .05) but <b>not on robomimic</b> (square −.01, can −.03 at N = 64). Pre-registered; reported as a failure.</li>
+<li><span class="tag weak">replicate</span> <b>Fresh seeds (400 new episodes, unsteered .52 on both tasks)</b>: every replicated gain is lower than the original (by .05–.16; 6 of 12 cells within the predicted .10), as expected for grid maxima at se .04 and a higher base. Replicated bests: square <b>+.31</b> (k3, N = 4), can <b>+.39</b> (k0, N = 4). Step 0 at N = 64 collapses to +.03 on both, sharper than in the original run.</li>
+<li><span class="tag weak">data</span> Data scaling (square / can, k ∈ {0, 2, 4}, N ∈ {4, 16}): 100 episodes → +.075 / +.13; 300 → +.17 / +.175; 1,000 → +.26 / +.295; 4,000 → +.39 / +.465. The gain keeps growing with rollouts; weak critics are gamed sooner on can (k0 N4 → N16: −.30 at 100 episodes vs −.12 at 4,000), not clearly on square.</li>
+</ul>
+
+<!-- ================================================================== GRADIENT -->
+<h2 id="gradient">Gradient guidance: one late step is enough</h2>
+<div class="two"><div>
+<table>
+<tr><th>setting</th><th class="num">one step</th><th class="num">all steps</th></tr>
+<tr><td>π0.5 LIBERO redirect (exp21)</td><td class="num">k9 +.48</td><td class="num">+.38</td></tr>
+<tr><td>π0.5 LIBERO-10, inits 10–29</td><td class="num">k9 +.33 / +.38</td><td class="num">+.24 / +.23</td></tr>
+<tr><td>π0.5, extra sampler time</td><td class="num">+3 %</td><td class="num">+26 %</td></tr>
+<tr><td>Avoid m1 gap 7</td><td class="num">k7 +.83</td><td class="num">+.51</td></tr>
+<tr><td>Avoid m2 gap 8</td><td class="num">k7 +.98</td><td class="num">+.59</td></tr>
+<tr><td>Avoid m3 gap 8 / gap 5</td><td class="num">k7 +.65 / +.61</td><td class="num">+.63 / +.61</td></tr>
+<tr><td>robomimic can</td><td class="num">+.14</td><td class="num">+.16</td></tr>
+</table>
+<p class="note">Early steps barely move the outcome: π0.5 k0 gives +.06 even at λ 6.5×10⁵ (same executed-action change as k9).</p>
+</div><div>
+<figure style="margin-top:12px"><img src="figs/libero_tradeoff.png" alt="pi0.5 libero_10 trade-off">
+<figcaption>π0.5 LIBERO-10: which step depends on what must be kept. Early/mid steps (k2–k7, small λ) redirect +.14–.26 and keep .45–.53 instructed-object lift
+(base .70); the last step lifts the most (+.30–.38) but drops the instruction. 3 init sets.</figcaption></figure></div></div>
+
+<figure id="libero-video"><video src="videos/libero/libero10_t5_i2.mp4" controls loop muted autoplay playsinline></video>
+<figcaption><b>π0.5 on LIBERO-10, steered to a non-instructed object.</b> The same episode (same noise) three ways. Left: no steering.
+Middle: guidance at flow step 0. Right: guidance at the last flow step (9). Steps 0 and 9 use λ set for the same executed-action change.
+The last step changes which object is picked up. Step 0, even at λ = 6.5×10⁵, does not redirect: it lifts nothing in 3 of these 4
+episodes and follows the instruction in the 4th. Episodes were chosen where the logged run redirected. Over 100 episodes,
+step 9 lifts the target +.30 over base, with .04 instruction success left.</figcaption></figure>
+<div class="two">
+<figure><video src="videos/libero/libero10_t2_i0.mp4" controls loop muted playsinline></video><figcaption>"turn on the stove and put the moka pot on it"; target: frypan.</figcaption></figure>
+<figure><video src="videos/libero/libero10_t0_i6.mp4" controls loop muted playsinline></video><figcaption>"put both the alphabet soup and the tomato sauce in the basket"; target: butter.</figcaption></figure>
+</div>
+<figure><video src="videos/libero/libero10_t9_i1.mp4" controls loop muted playsinline></video><figcaption>"put the yellow and white mug in the microwave and close it"; target: porcelain mug. Here step 0 still follows the instruction.</figcaption></figure>
+
+<!-- ================================================================== FAMILY -->
+<h2 id="family">Which family? It depends on whether the noise still decides</h2>
+<div class="two"><div>
+<figure style="margin-top:0"><img src="figs/commitment.png" alt="commitment curves"></figure></div><div>
+<ul class="tight">
+<li>We re-noise at step k without any energy and ask how often the decision changes (which gap or which object).</li>
+<li><b>Avoid</b> stays undecided until late: P(different gap) .66 at k0 → .12 at k7. Select has real alternatives to choose from.</li>
+<li><b>π0.5</b> has decided from the observation before denoising starts: 4.5–12.5 % at every k. So select never redirects (0/1200), while gradient (which leaves the policy's sample distribution) does.</li>
+<li>Avoid cells where the target has &lt; 6 % support under the policy's noise: select ≤ +.04.</li>
+<li><b>Practical rule:</b> high support and an aligned energy → select; low support → one late gradient step. A single energy-free re-noising run tells you which regime you are in.</li>
+</ul></div></div>
+
+<!-- ================================================================== RULE -->
+<h2 id="rule">Choosing the select step before deployment</h2>
+<p><b>Two-probe rule:</b> run select at N = 16 on 50 episodes at k0 and at the "push-matched" step, the k whose selected candidate moves the
+action by a calibrated amount D*. Use k0 if it is at least as good, else the push-matched step. Regret is the gap to the best k in hindsight,
+measured on held-out episodes 50–399, in success-rate units:</p>
+<table>
+<tr><th>setting</th><th class="num">cells × N</th><th class="num">probe rule</th><th class="num">push-matched only</th><th class="num">always k0</th></tr>
+<tr><td>attractor energy</td><td class="num">30</td><td class="num good">.027</td><td class="num">.044</td><td class="num">.281</td></tr>
+<tr><td>collision-aware, margin .04</td><td class="num">22</td><td class="num good">.036</td><td class="num">.149</td><td class="num">.077</td></tr>
+<tr><td>prospective: margin .02, rule frozen beforehand</td><td class="num">24</td><td class="num good">.020</td><td class="num">.077</td><td class="num">.130</td></tr>
+<tr><td>seed-1 replicate, attractor</td><td class="num">24</td><td class="num good">.030</td><td class="num">.054</td><td class="num">.218</td></tr>
+<tr><td>seed-1 replicate, collision-aware</td><td class="num">24</td><td class="num good">.033</td><td class="num">.141</td><td class="num">.080</td></tr>
+<tr><td><b>prospective: base-policy MC critic</b> (new 2026-12-08), rule frozen</td><td class="num">24</td><td class="num good"><b>.010</b></td><td class="num">.051</td><td class="num">.097</td></tr>
+<tr><td>same, extended to N ≤ 32 (outside the frozen scope)</td><td class="num">30</td><td class="num good">.010</td><td class="num">.056</td><td class="num">.142</td></tr>
+</table>
+<p class="note">MC critic row: a learned energy the rule never saw, D* unchanged from the attractor calibration. 95 % CI of the probe rule's regret [.008, .022]; probe − push-matched [−.046, −.031], probe − k0 [−.092, −.075]. The probe calls 5 of 6 cells gameable (use push-matched) and m3 gap 5 aligned (use k0); both calls match the hindsight optimum's behaviour.</p>
+<p class="note">Episode-level paired bootstrap: the 95 % CI of (probe − best single rule) excludes 0 in all 6 settings. Caveat: the cells are fixed (6 cells × 3 policies), so generalization over tasks is not covered by these CIs.
+Each single rule fails somewhere: push-matched fails when the energy changes (D* is energy-specific), and always-k0 fails with a gameable energy.</p>
+
+<!-- ================================================================== COMPUTE -->
+<h2 id="compute">Compute: more steering is not better at matched cost</h2>
+<figure><img src="figs/cost_gain.png" alt="compute vs gain"><figcaption>Gain vs network evaluations per chunk. With a misspecified energy, one late gradient step (+2 evaluations) is the cheapest gain.
+Select passes it only with the collision-aware energy and ≥ 64 evaluations per chunk.</figcaption></figure>
+<ul class="tight">
+<li><b>Iterated select</b> (select at 2–3 steps) never beats one-step select at equal cost; three stages are worse and crash more.</li>
+<li><b>Select then one gradient step</b> helps on m1 gap 6 (+.59 vs +.49 / +.49), m1 gap 7 (+.91 vs +.83) and m2 gap 8 (+1.00), and reaches the ceiling at a smaller λ on m3 gap 8. It does not help on m3 gap 5 (+.51 vs k7 alone +.61), and it crashes where the gradient step crashes. It is an improved gradient step, not a way around choosing the family.</li>
+</ul>
+
+<!-- ================================================================== NEGATIVE -->
+<h2 id="negative">Negative and null results</h2>
+<h3>Does training-free select predict DSRL's best step? No.</h3>
+<p>DSRL (an RL policy over the initial noise, trained at step k) on 6 Avoid cells × k 0/2/4/6 × 2 seeds, true reward, 15k env steps (the seed-1 m3 runs stopped at 12–13k).
+Stochastic success at 8k env steps (mean of 2 seeds):</p>
+<table>
+<tr><th>cell</th><th class="num">k0</th><th class="num">k2</th><th class="num">k4</th><th class="num">k6</th><th>aligned select's best step</th></tr>
+<tr><td>m1 gap 5</td><td class="num">1.00</td><td class="num">.94</td><td class="num">.82</td><td class="num">.34</td><td>k3</td></tr>
+<tr><td>m1 gap 6</td><td class="num">1.00</td><td class="num">.98</td><td class="num">.90</td><td class="num">.56</td><td>k2</td></tr>
+<tr><td>m2 gap 5</td><td class="num">.95</td><td class="num">.96</td><td class="num">.93</td><td class="num">.30</td><td>k1</td></tr>
+<tr><td>m2 gap 7</td><td class="num">1.00</td><td class="num">.95</td><td class="num">.83</td><td class="num">.56</td><td>k4</td></tr>
+<tr><td>m3 gap 5</td><td class="num">.92</td><td class="num">.93</td><td class="num">.82</td><td class="num">.29</td><td>k0</td></tr>
+<tr><td>m3 gap 8</td><td class="num">.72</td><td class="num">.76</td><td class="num">.64</td><td class="num">.53</td><td>k0</td></tr>
+</table>
+<ul class="tight">
+<li>DSRL ranks the steps the same everywhere (k0 ≈ k2 ≥ k4 &gt; k6; k4 is within .02 of k0 on m2 gap 5), while select's best step changes with the task. The link fails.</li>
+<li>Early steps learn fastest but are unstable: at the 12k evaluation, 10/12 k0 and 5/12 k2 runs drop below .2 success, against 0/12 at k4 and k6. Most recover by 15k (12–13k for the seed-1 m3 runs). Cause unexplained.</li>
+</ul>
+<h3>Where nothing works</h3>
+<ul class="tight">
+<li>robomimic transport and td20 with the hand-written attractor: neither family moves success (|gain| ≤ .10). <i>With the base-policy critic, transport gains +.26 (see <a href="#nocritic">No-RL critic</a>).</i></li>
+<li>robomimic square with the attractor: select hurts at every k &lt; 7. <i>Fixed by the base-policy critic (+.40; all 42 cells with k &lt; 7 positive).</i></li>
+<li>Avoid m1 gap 8: no method reaches it. LIBERO-goal: targets are regions, so the reach energy is undefined.</li>
+</ul>
+
+<!-- ================================================================== DISCUSS -->
+<h2 id="discuss">For discussion</h2>
+<ol>
+<li><b>Paper framing.</b> Proposed claim: <i>"the right step depends on the steering family: gradient needs one late step; for select, the step moves later with N at a rate set by how gameable the energy is, across hand-written and learned energies, and two probes pick it."</i> Is this the workshop story?</li>
+<li><b>Breadth.</b> With the base-policy critic, select now works on D3IL Avoid (6 cells) and robomimic can, square and transport. It stays null on π0.5 (the noise does not decide the object). Enough for a workshop paper?</li>
+<li><b>Framing of the critic.</b> Is "fit Q of the frozen policy from its own rollouts, then branch-and-select at the right step" the method contribution, with the N×k law as the analysis? Or keep the paper purely about timing?</li>
+<li><b>DSRL instability at early steps.</b> Worth explaining, or report as an observation?</li>
+<li><b>Choices still pending approval</b> (listed in the exp notes): obstacle margins and weights, D* calibration cells, the support threshold, generic prompts for π0.5, iterated-select noise streams.</li>
+</ol>
+
+<h2>Where everything is</h2>
+<table>
+<tr><th>topic</th><th>note (repo root: <code>steering-timing-poc-20261021/adsrl_window</code>)</th></tr>
+<tr><td>consolidated results</td><td><code>STEERING-RESULTS-2026-12-06.md</code></td></tr>
+<tr><td>gradient one-step (π0.5, robomimic)</td><td><code>exp_19_guidance</code>, <code>exp_20_robomimic_guidance</code>, <code>exp_21_redirect_select</code></td></tr>
+<tr><td>select N×k law, collision-aware energy, probe rule, compute</td><td><code>exp_22_step_estimator</code>, <code>exp_23_robomimic_select</code>, <code>exp_24_iterated_select</code></td></tr>
+<tr><td>DSRL vs select</td><td><code>exp_25_dsrl_vs_select_2026-12-06.md</code></td></tr>
+<tr><td>learned value energy</td><td><code>exp_26_value_energy_2026-12-07.md</code></td></tr>
+<tr><td>base-policy critic (no RL): Avoid / robomimic</td><td><code>exp_27_base_critic_2026-12-07.md</code>, <code>exp_28_robomimic_value_2026-12-07.md</code></td></tr>
+<tr><td>this page's demos</td><td><code>scripts/demo/avoid_demo.py</code>, <code>scripts/demo/libero_demo.py</code></td></tr>
+</table>
+
+</main>
+</body>
+</html>

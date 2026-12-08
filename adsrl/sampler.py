@@ -129,3 +129,29 @@ def steered_ddim_sample(
     if return_x0:
         return x, torch.stack(x0_all, dim=1)
     return x
+
+
+def multi_steered_ddim_sample(model, cond: dict, x_T: Tensor, ks: Tensor, ws: Tensor) -> Tensor:
+    """steered_ddim_sample with several re-noise events per sample (exp24 iterated branch-and-select).
+
+    ks: (B, S) steering steps, -1 = no event in that slot; ws: (B, S, H, A) the matching noises. Event s at step k
+    replaces that transition's eps_hat by ws[:, s] (k = 0 replaces x_T), exactly as in steered_ddim_sample, so one
+    event per sample reproduces it. Returns actions (B, H, A)."""
+    K = num_ddim_steps(model)
+    device = model.ddim_alphas.device
+    ks = ks.to(device=device, dtype=torch.long)
+    ws = ws.to(device)
+    if bool(((ks < -1) | (ks >= K)).any()):
+        raise ValueError(f"ks must be in [-1, {K - 1}], got {ks.tolist()}")
+    on = lambda s, j: (ks[:, s] == j).view(-1, *((1,) * (x_T.dim() - 1)))  # noqa: E731
+    x = x_T.to(device)
+    for s in range(ks.shape[1]):
+        x = torch.where(on(s, 0), ws[:, s], x)
+    for j in range(K):
+        mu, x0, eps, alpha_prev, dir_coef = ddim_step(model, x, j, cond)
+        for s in range(ks.shape[1]):
+            mu = torch.where(on(s, j + 1), (alpha_prev**0.5) * x0 + dir_coef * ws[:, s], mu)
+        x = mu
+        if model.final_action_clip_value is not None and j == K - 1:
+            x = torch.clamp(x, -model.final_action_clip_value, model.final_action_clip_value)
+    return x

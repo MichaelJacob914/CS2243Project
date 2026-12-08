@@ -1,0 +1,8 @@
+MC critic avoid_m1 g5: probe says exploitable -> push-cal; N2: best k0 probe k0; N4: best k0 probe k2; N8: best k2 probe k4; N16: best k3 probe k5; N32: best k4 probe k5
+MC critic avoid_m1 g6: probe says exploitable -> push-cal; N2: best k1 probe k0; N4: best k2 probe k2; N8: best k3 probe k4; N16: best k3 probe k5; N32: best k5 probe k5
+MC critic avoid_m2 g5: probe says exploitable -> push-cal; N2: best k0 probe k0; N4: best k1 probe k0; N8: best k1 probe k2; N16: best k3 probe k4; N32: best k4 probe k4
+MC critic avoid_m2 g7: probe says exploitable -> push-cal; N2: best k0 probe k0; N4: best k1 probe k0; N8: best k2 probe k1; N16: best k4 probe k3; N32: best k5 probe k4
+MC critic avoid_m3 g5: probe says aligned -> k0; N2: best k0 probe k0; N4: best k0 probe k0; N8: best k0 probe k0; N16: best k1 probe k0; N32: best k1 probe k0
+MC critic avoid_m3 g8: probe says exploitable -> push-cal; N2: best k1 probe k0; N4: best k1 probe k3; N8: best k5 probe k5; N16: best k6 probe k6; N32: best k6 probe k6
+MC critic: mean regret on held-out episodes over 30 (cell, N): k0 0.142, push-cal 0.056, probe 0.010
+MC critic: 95% CI of mean regret: k0 [0.137, 0.150], push-cal [0.052, 0.064], probe [0.009, 0.034]; probe - k0 [-0.138, -0.107], probe - push-cal [-0.051, -0.022]

@@ -1,0 +1,49 @@
+policy,energy,N,best_k,best_gain,k0_gain,k0_collision
+m2,attractor,2,0,0.27,0.27,0.2525
+m2,attractor,4,0,0.475,0.475,0.26
+m2,attractor,8,3,0.62,0.3875,0.3875
+m2,attractor,16,4,0.615,0.09,0.6975
+m2,attractor,32,5,0.55,-0.0825,0.87
+m2,attractor,64,5,0.5125,-0.18,0.9675
+m2,collision-aware,2,0,0.2375,0.2375,0.205
+m2,collision-aware,4,0,0.43,0.43,0.1575
+m2,collision-aware,8,0,0.62,0.62,0.0775
+m2,collision-aware,16,1,0.705,0.68,0.09
+m2,collision-aware,32,2,0.7675,0.4775,0.31
+m2,collision-aware,64,3,0.78,0.2375,0.55
+m2,learned -Q (critic: DSRL k0),2,1,0.3275,0.305,0.2325
+m2,learned -Q (critic: DSRL k0),4,0,0.575,0.575,0.1375
+m2,learned -Q (critic: DSRL k0),8,2,0.6075,0.56,0.1875
+m2,learned -Q (critic: DSRL k0),16,2,0.54,0.535,0.2425
+m2,learned -Q (critic: DSRL k0),32,1,0.405,0.3525,0.43
+m2,learned -Q (critic: DSRL k0),64,1,0.275,0.27,0.5175
+m2,learned -Q (critic: DSRL k6),2,1,0.3375,0.3225,0.1425
+m2,learned -Q (critic: DSRL k6),4,1,0.6675,0.66,0.0625
+m2,learned -Q (critic: DSRL k6),8,1,0.7625,0.6975,0.0825
+m2,learned -Q (critic: DSRL k6),16,1,0.76,0.6775,0.1075
+m2,learned -Q (critic: DSRL k6),32,3,0.755,0.6375,0.1475
+m2,learned -Q (critic: DSRL k6),64,2,0.7675,0.5375,0.25
+m3,attractor,2,0,0.185,0.185,0.3675
+m3,attractor,4,0,0.1075,0.1075,0.61
+m3,attractor,8,7,0.0525,-0.0925,0.9
+m3,attractor,16,7,0.0325,-0.14,0.955
+m3,attractor,32,7,0.035,-0.17,0.985
+m3,attractor,64,7,0.03,-0.1675,0.9825
+m3,collision-aware,2,0,0.2475,0.2475,0.2325
+m3,collision-aware,4,0,0.48,0.48,0.135
+m3,collision-aware,8,0,0.615,0.615,0.1325
+m3,collision-aware,16,0,0.7075,0.7075,0.105
+m3,collision-aware,32,1,0.75,0.5975,0.2175
+m3,collision-aware,64,2,0.7575,0.455,0.36
+m3,learned -Q (critic: DSRL k0),2,0,0.39,0.39,0.1875
+m3,learned -Q (critic: DSRL k0),4,0,0.725,0.725,0.0525
+m3,learned -Q (critic: DSRL k0),8,1,0.7925,0.765,0.0425
+m3,learned -Q (critic: DSRL k0),16,1,0.8,0.755,0.06
+m3,learned -Q (critic: DSRL k0),32,2,0.8025,0.72,0.095
+m3,learned -Q (critic: DSRL k0),64,1,0.785,0.6925,0.1225
+m3,learned -Q (critic: DSRL k6),2,1,0.2175,0.205,0.345
+m3,learned -Q (critic: DSRL k6),4,2,0.465,0.42,0.335
+m3,learned -Q (critic: DSRL k6),8,1,0.4725,0.415,0.3925
+m3,learned -Q (critic: DSRL k6),16,1,0.4625,0.26,0.555
+m3,learned -Q (critic: DSRL k6),32,4,0.4425,0.1225,0.695
+m3,learned -Q (critic: DSRL k6),64,5,0.36,-0.0025,0.8175

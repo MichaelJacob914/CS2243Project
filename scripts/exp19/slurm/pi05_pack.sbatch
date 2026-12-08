@@ -12,9 +12,14 @@ export XLA_PYTHON_CLIENT_PREALLOCATE=false XLA_FLAGS=--xla_gpu_enable_command_bu
 mkdir -p logs/exp19
 [ -n "$CMDS_FILE" ] && CMDS=$(cat $CMDS_FILE)
 IFS='#' read -ra LIST <<< "$CMDS"
+# Each command is retried up to 3 times: robosuite's EGL rendering occasionally aborts a simulator worker
+# (exit -6, seen in exp15 and exp19); the runners resume from their saved (condition, task) rows.
 for i in "${!LIST[@]}"; do
-  srun --exact --ntasks=1 --gres=gpu:1 --cpus-per-task=${RUN_CPUS:-8} --mem=${RUN_MEM:-80G} \
-    bash -c "python ${LIST[$i]}" >> logs/exp19/${SLURM_JOB_NAME}_$i.log 2>&1 &
+  (for attempt in 1 2 3; do
+     srun --exact --ntasks=1 --gres=gpu:1 --cpus-per-task=${RUN_CPUS:-8} --mem=${RUN_MEM:-80G} \
+       bash -c "python ${LIST[$i]}" >> logs/exp19/${SLURM_JOB_NAME}_$i.log 2>&1 && exit 0
+     echo "attempt $attempt failed: ${LIST[$i]}" >> logs/exp19/${SLURM_JOB_NAME}_$i.log
+   done; exit 1) &
   pids+=($!)
 done
 fail=0

@@ -1,0 +1,5 @@
+attractor: 95% CI of mean regret: k0 [0.272, 0.294], push-cal [0.039, 0.053], probe [0.024, 0.038]; probe - k0 [-0.263, -0.243], probe - push-cal [-0.020, -0.008]
+aligned: 95% CI of mean regret: k0 [0.070, 0.085], push-cal [0.140, 0.161], probe [0.029, 0.044]; probe - k0 [-0.047, -0.034], probe - push-cal [-0.125, -0.104]
+margin .02: 95% CI of mean regret: k0 [0.124, 0.140], push-cal [0.068, 0.088], probe [0.017, 0.028]; probe - k0 [-0.116, -0.102], probe - push-cal [-0.064, -0.047]
+seed1 attractor: 95% CI of mean regret: k0 [0.211, 0.231], push-cal [0.050, 0.065], probe [0.026, 0.040]; probe - k0 [-0.198, -0.179], probe - push-cal [-0.030, -0.020]
+seed1 aligned: 95% CI of mean regret: k0 [0.076, 0.091], push-cal [0.134, 0.154], probe [0.030, 0.044]; probe - k0 [-0.055, -0.039], probe - push-cal [-0.117, -0.097]

@@ -56,19 +56,30 @@ def x0_unclamped(model, x, j, cond):
     return (x - s1m * noise) / alpha**0.5
 
 
-def guided_ddim_sample(model, cond, x_T, guide_mask, lam, alpha, energy_fn):
+def guided_ddim_sample(model, cond, x_T, guide_mask, lam, alpha, energy_fn, renoise_k=None, renoise_w=None):
     """Guided deterministic DDIM. guide_mask: K bools; energy_fn(a_model (B, H, A)) -> (B,) energies.
+    Optional re-noise event (exp24 select-then-guide): renoise_k (B,) steps (-1 = none), renoise_w (B, H, A); the step-k
+    transition's eps_hat is replaced by renoise_w on both the guided and the unguided path, exactly as
+    steered_ddim_sample does (k = 0 replaces x_T). Without it the sampler is unchanged.
     Returns (guided actions, unguided actions from the same x_T, summed norm of the applied guidance (B,))."""
     K = num_ddim_steps(model)
     assert len(guide_mask) == K, (len(guide_mask), K)
+    if renoise_k is not None:
+        rk = renoise_k.to(x_T.device).view(-1, *((1,) * (x_T.dim() - 1)))
+        renoise_w = renoise_w.to(x_T.device)
+        x_T = torch.where(rk == 0, renoise_w, x_T)
     x_g = x_T.clone()
     x_u = x_T.clone()
     applied = torch.zeros(x_T.shape[0], device=x_T.device)
     clip = model.final_action_clip_value
     for j in range(K):
         with torch.no_grad():
-            mu_u = ddim_step(model, x_u, j, cond)[0]
-            mu_g = ddim_step(model, x_g, j, cond)[0] if bool(guide_mask[:j + 1].any()) else mu_u
+            su = ddim_step(model, x_u, j, cond)
+            sg = ddim_step(model, x_g, j, cond) if bool(guide_mask[:j + 1].any()) else su
+            mu_u, mu_g = su[0], sg[0]
+            if renoise_k is not None:
+                mu_u = torch.where(rk == j + 1, su[3] ** 0.5 * su[1] + su[4] * renoise_w, mu_u)
+                mu_g = torch.where(rk == j + 1, sg[3] ** 0.5 * sg[1] + sg[4] * renoise_w, mu_g)
         if guide_mask[j] and lam != 0:
             with torch.enable_grad():
                 x = x_g.detach().requires_grad_(True)

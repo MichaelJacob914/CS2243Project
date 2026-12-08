@@ -1,0 +1,485 @@
+panel,condition,family,nfe,n,gain,collision,wall_x_base
+"m1 gap 6, attractor energy",k0:5820,gradient,10,400,0.17,0.4075,nan
+"m1 gap 6, attractor energy",k1:4350,gradient,10,400,0.155,0.4325,nan
+"m1 gap 6, attractor energy",k2:4920,gradient,10,400,0.0675,0.505,nan
+"m1 gap 6, attractor energy",k3:6090,gradient,10,400,0.0625,0.555,nan
+"m1 gap 6, attractor energy",k4:5320,gradient,10,400,-0.03,0.6325,nan
+"m1 gap 6, attractor energy",k5:4020,gradient,10,400,-0.065,0.6775,nan
+"m1 gap 6, attractor energy",k0:15300,gradient,10,400,-0.025,0.6275,nan
+"m1 gap 6, attractor energy",k1:12000,gradient,10,400,-0.0675,0.6625,nan
+"m1 gap 6, attractor energy",k2:14000,gradient,10,400,-0.1075,0.69,nan
+"m1 gap 6, attractor energy",k3:14600,gradient,10,400,-0.135,0.7225,nan
+"m1 gap 6, attractor energy",k4:9880,gradient,10,400,-0.105,0.685,nan
+"m1 gap 6, attractor energy",k5:8340,gradient,10,400,-0.055,0.595,nan
+"m1 gap 6, attractor energy",k0:67500,gradient,10,400,-0.0525,0.6225,nan
+"m1 gap 6, attractor energy",k1:67500,gradient,10,400,-0.13,0.62,nan
+"m1 gap 6, attractor energy",k2:59700,gradient,10,400,-0.1125,0.6125,nan
+"m1 gap 6, attractor energy",k3:54600,gradient,10,400,-0.1225,0.6475,nan
+"m1 gap 6, attractor energy",k4:30700,gradient,10,400,0.01,0.5525,nan
+"m1 gap 6, attractor energy",k5:22700,gradient,10,400,0.02,0.55,nan
+"m1 gap 6, attractor energy",k6:2770,gradient,10,400,-0.2,0.7725,nan
+"m1 gap 6, attractor energy",k7:1490,gradient,10,400,-0.335,0.97,nan
+"m1 gap 6, attractor energy",k2-4:2240,gradient,14,400,-0.0625,0.685,nan
+"m1 gap 6, attractor energy",k6-7:1080,gradient,12,400,-0.31,0.9425,nan
+"m1 gap 6, attractor energy",all:629,gradient,24,400,-0.215,0.83,nan
+"m1 gap 6, attractor energy",k6:5380,gradient,10,400,-0.0725,0.64,nan
+"m1 gap 6, attractor energy",k7:3000,gradient,10,400,0.0075,0.6275,nan
+"m1 gap 6, attractor energy",k2-4:6230,gradient,14,400,-0.005,0.5725,nan
+"m1 gap 6, attractor energy",k6-7:1890,gradient,12,400,0.055,0.5675,nan
+"m1 gap 6, attractor energy",all:1340,gradient,24,400,0.3875,0.2375,nan
+"m1 gap 6, attractor energy",k6:12800,gradient,10,400,0.0575,0.48,nan
+"m1 gap 6, attractor energy",k7:5960,gradient,10,400,0.495,0.15,nan
+"m1 gap 6, attractor energy",k2-4:17700,gradient,14,400,-0.155,0.7425,nan
+"m1 gap 6, attractor energy",k6-7:3320,gradient,12,400,0.4625,0.1825,nan
+"m1 gap 6, attractor energy",all:2370,gradient,24,400,0.2875,0.3575,nan
+"m1 gap 6, attractor energy",h1x4@k7:1490,select + k7 gradient,32,400,-0.23,0.85,nan
+"m1 gap 6, attractor energy",h3x4@k7:1490,select + k7 gradient,26,400,-0.2625,0.8925,nan
+"m1 gap 6, attractor energy",h5x4@k7:1490,select + k7 gradient,20,400,-0.325,0.965,nan
+"m1 gap 6, attractor energy",h1x8@k7:1490,select + k7 gradient,60,400,0.0925,0.5475,nan
+"m1 gap 6, attractor energy",h3x8@k7:1490,select + k7 gradient,46,400,-0.16,0.805,nan
+"m1 gap 6, attractor energy",h5x8@k7:1490,select + k7 gradient,32,400,-0.2875,0.93,nan
+"m1 gap 6, attractor energy",h1x4@k7:3000,select + k7 gradient,32,400,0.5425,0.1025,nan
+"m1 gap 6, attractor energy",h3x4@k7:3000,select + k7 gradient,26,400,0.4525,0.1925,nan
+"m1 gap 6, attractor energy",h5x4@k7:3000,select + k7 gradient,20,400,0.3625,0.2825,nan
+"m1 gap 6, attractor energy",h1x8@k7:3000,select + k7 gradient,60,400,0.59,0.055,nan
+"m1 gap 6, attractor energy",h3x8@k7:3000,select + k7 gradient,46,400,0.5375,0.1075,nan
+"m1 gap 6, attractor energy",h5x8@k7:3000,select + k7 gradient,32,400,0.4775,0.1675,nan
+"m1 gap 6, attractor energy",h1x4@k7:5960,select + k7 gradient,32,400,0.565,0.08,nan
+"m1 gap 6, attractor energy",h3x4@k7:5960,select + k7 gradient,26,400,0.54,0.1,nan
+"m1 gap 6, attractor energy",h5x4@k7:5960,select + k7 gradient,20,400,0.575,0.07,nan
+"m1 gap 6, attractor energy",h1x8@k7:5960,select + k7 gradient,60,400,0.5075,0.1325,nan
+"m1 gap 6, attractor energy",h3x8@k7:5960,select + k7 gradient,46,400,0.52,0.1225,nan
+"m1 gap 6, attractor energy",h5x8@k7:5960,select + k7 gradient,32,400,0.55,0.095,nan
+"m1 gap 6, attractor energy",s0-1:2,iterated select,23,400,0.375,0.25,2.5224
+"m1 gap 6, attractor energy",s0-2:2,iterated select,22,400,0.3875,0.24,2.5183
+"m1 gap 6, attractor energy",s0-3:2,iterated select,21,400,0.355,0.275,2.5232
+"m1 gap 6, attractor energy",s0-4:2,iterated select,20,400,0.36,0.255,2.5203
+"m1 gap 6, attractor energy",s0-5:2,iterated select,19,400,0.3175,0.295,2.5175
+"m1 gap 6, attractor energy",s0-6:2,iterated select,18,400,0.31,0.3,2.5122
+"m1 gap 6, attractor energy",s0-7:2,iterated select,17,400,0.325,0.2825,2.5128
+"m1 gap 6, attractor energy",s1-2:2,iterated select,21,400,0.435,0.1775,2.5244
+"m1 gap 6, attractor energy",s1-3:2,iterated select,20,400,0.4225,0.1925,2.5213
+"m1 gap 6, attractor energy",s1-4:2,iterated select,19,400,0.415,0.195,2.5125
+"m1 gap 6, attractor energy",s1-5:2,iterated select,18,400,0.4075,0.1975,2.4993
+"m1 gap 6, attractor energy",s1-6:2,iterated select,17,400,0.38,0.2125,2.5004
+"m1 gap 6, attractor energy",s1-7:2,iterated select,16,400,0.3725,0.2125,2.5134
+"m1 gap 6, attractor energy",s2-3:2,iterated select,19,400,0.4225,0.1825,2.5049
+"m1 gap 6, attractor energy",s2-4:2,iterated select,18,400,0.3975,0.2025,2.5088
+"m1 gap 6, attractor energy",s2-5:2,iterated select,17,400,0.3825,0.2075,2.5056
+"m1 gap 6, attractor energy",s2-6:2,iterated select,16,400,0.3625,0.2225,2.5098
+"m1 gap 6, attractor energy",s2-7:2,iterated select,15,400,0.3325,0.2275,2.5154
+"m1 gap 6, attractor energy",s3-4:2,iterated select,17,400,0.3725,0.2225,2.5075
+"m1 gap 6, attractor energy",s3-5:2,iterated select,16,400,0.3275,0.2475,2.512
+"m1 gap 6, attractor energy",s3-6:2,iterated select,15,400,0.3175,0.24,2.5224
+"m1 gap 6, attractor energy",s3-7:2,iterated select,14,400,0.3025,0.235,2.5174
+"m1 gap 6, attractor energy",s4-5:2,iterated select,15,400,0.305,0.2575,2.5183
+"m1 gap 6, attractor energy",s4-6:2,iterated select,14,400,0.2525,0.2775,2.5201
+"m1 gap 6, attractor energy",s4-7:2,iterated select,13,400,0.22,0.305,2.5159
+"m1 gap 6, attractor energy",s5-6:2,iterated select,13,400,0.1825,0.335,2.5188
+"m1 gap 6, attractor energy",s5-7:2,iterated select,12,400,0.145,0.35,2.5084
+"m1 gap 6, attractor energy",s6-7:2,iterated select,11,400,0.1025,0.36,2.5117
+"m1 gap 6, attractor energy",s0-1:4,iterated select,53,400,0.0,0.6375,3.1168
+"m1 gap 6, attractor energy",s0-2:4,iterated select,50,400,0.0475,0.5925,3.1097
+"m1 gap 6, attractor energy",s0-3:4,iterated select,47,400,0.035,0.6075,3.1125
+"m1 gap 6, attractor energy",s0-4:4,iterated select,44,400,0.0725,0.565,3.1138
+"m1 gap 6, attractor energy",s0-5:4,iterated select,41,400,0.07,0.57,3.1081
+"m1 gap 6, attractor energy",s0-6:4,iterated select,38,400,0.1,0.5375,3.0934
+"m1 gap 6, attractor energy",s0-7:4,iterated select,35,400,0.1125,0.5225,3.1107
+"m1 gap 6, attractor energy",s1-2:4,iterated select,47,400,0.36,0.28,3.1077
+"m1 gap 6, attractor energy",s1-3:4,iterated select,44,400,0.3825,0.26,3.1157
+"m1 gap 6, attractor energy",s1-4:4,iterated select,41,400,0.41,0.2325,3.1319
+"m1 gap 6, attractor energy",s1-5:4,iterated select,38,400,0.43,0.2125,3.1305
+"m1 gap 6, attractor energy",s1-6:4,iterated select,35,400,0.425,0.215,3.1271
+"m1 gap 6, attractor energy",s1-7:4,iterated select,32,400,0.4525,0.1875,3.1336
+"m1 gap 6, attractor energy",s2-3:4,iterated select,41,400,0.44,0.2025,3.1293
+"m1 gap 6, attractor energy",s2-4:4,iterated select,38,400,0.445,0.1975,3.1273
+"m1 gap 6, attractor energy",s2-5:4,iterated select,35,400,0.4375,0.205,3.1326
+"m1 gap 6, attractor energy",s2-6:4,iterated select,32,400,0.4575,0.185,3.1364
+"m1 gap 6, attractor energy",s2-7:4,iterated select,29,400,0.45,0.1875,3.135
+"m1 gap 6, attractor energy",s3-4:4,iterated select,35,400,0.4725,0.1725,3.1344
+"m1 gap 6, attractor energy",s3-5:4,iterated select,32,400,0.485,0.165,3.1347
+"m1 gap 6, attractor energy",s3-6:4,iterated select,29,400,0.4425,0.2,3.1279
+"m1 gap 6, attractor energy",s3-7:4,iterated select,26,400,0.4475,0.19,3.1455
+"m1 gap 6, attractor energy",s4-5:4,iterated select,29,400,0.4525,0.1925,3.1383
+"m1 gap 6, attractor energy",s4-6:4,iterated select,26,400,0.43,0.205,3.1459
+"m1 gap 6, attractor energy",s4-7:4,iterated select,23,400,0.3875,0.245,3.1225
+"m1 gap 6, attractor energy",s5-6:4,iterated select,23,400,0.355,0.255,3.1247
+"m1 gap 6, attractor energy",s5-7:4,iterated select,20,400,0.28,0.3075,3.1296
+"m1 gap 6, attractor energy",s6-7:4,iterated select,17,400,0.175,0.3375,3.1246
+"m1 gap 6, attractor energy",s1-3-6:4,iterated select,50,400,0.335,0.31,4.8028
+"m1 gap 6, attractor energy",s2-4-6:4,iterated select,44,400,0.41,0.2325,4.8102
+"m1 gap 6, attractor energy",s0-1:8,iterated select,113,400,-0.0825,0.7275,4.159
+"m1 gap 6, attractor energy",s0-2:8,iterated select,106,400,-0.0975,0.7375,4.1526
+"m1 gap 6, attractor energy",s0-3:8,iterated select,99,400,-0.09,0.7275,4.1412
+"m1 gap 6, attractor energy",s0-4:8,iterated select,92,400,-0.08,0.7225,4.1447
+"m1 gap 6, attractor energy",s0-5:8,iterated select,85,400,-0.065,0.71,4.1435
+"m1 gap 6, attractor energy",s0-6:8,iterated select,78,400,-0.0425,0.68,4.1579
+"m1 gap 6, attractor energy",s0-7:8,iterated select,71,400,-0.085,0.725,4.1488
+"m1 gap 6, attractor energy",s1-2:8,iterated select,99,400,0.0375,0.605,4.1445
+"m1 gap 6, attractor energy",s1-3:8,iterated select,92,400,0.0575,0.585,4.1417
+"m1 gap 6, attractor energy",s1-4:8,iterated select,85,400,0.0575,0.585,4.1567
+"m1 gap 6, attractor energy",s1-5:8,iterated select,78,400,0.14,0.505,4.1505
+"m1 gap 6, attractor energy",s1-6:8,iterated select,71,400,0.185,0.46,4.153
+"m1 gap 6, attractor energy",s1-7:8,iterated select,64,400,0.1975,0.4475,4.1646
+"m1 gap 6, attractor energy",s2-3:8,iterated select,85,400,0.15,0.495,4.1458
+"m1 gap 6, attractor energy",s2-4:8,iterated select,78,400,0.21,0.435,4.1493
+"m1 gap 6, attractor energy",s2-5:8,iterated select,71,400,0.2475,0.3975,4.1526
+"m1 gap 6, attractor energy",s2-6:8,iterated select,64,400,0.2575,0.385,4.141
+"m1 gap 6, attractor energy",s2-7:8,iterated select,57,400,0.335,0.3075,4.1542
+"m1 gap 6, attractor energy",s3-4:8,iterated select,71,400,0.3,0.345,4.153
+"m1 gap 6, attractor energy",s3-5:8,iterated select,64,400,0.355,0.29,4.1508
+"m1 gap 6, attractor energy",s3-6:8,iterated select,57,400,0.38,0.2625,4.1469
+"m1 gap 6, attractor energy",s3-7:8,iterated select,50,400,0.44,0.2025,4.1629
+"m1 gap 6, attractor energy",s4-5:8,iterated select,57,400,0.4375,0.2075,4.1536
+"m1 gap 6, attractor energy",s4-6:8,iterated select,50,400,0.46,0.185,4.1487
+"m1 gap 6, attractor energy",s4-7:8,iterated select,43,400,0.4675,0.175,4.1435
+"m1 gap 6, attractor energy",s5-6:8,iterated select,43,400,0.455,0.1825,4.1672
+"m1 gap 6, attractor energy",s5-7:8,iterated select,36,400,0.41,0.2125,4.1654
+"m1 gap 6, attractor energy",s6-7:8,iterated select,29,400,0.26,0.28,4.1684
+"m1 gap 6, attractor energy",b0:2,select,16,400,0.3,0.2975,1.2661
+"m1 gap 6, attractor energy",b1:2,select,15,400,0.37,0.205,1.2596
+"m1 gap 6, attractor energy",b2:2,select,14,400,0.3425,0.2025,1.2598
+"m1 gap 6, attractor energy",b3:2,select,13,400,0.2825,0.2475,1.2639
+"m1 gap 6, attractor energy",b4:2,select,12,400,0.21,0.3075,1.2636
+"m1 gap 6, attractor energy",b5:2,select,11,400,0.13,0.355,1.2645
+"m1 gap 6, attractor energy",b6:2,select,10,400,0.065,0.385,1.2624
+"m1 gap 6, attractor energy",b7:2,select,9,400,0.04,0.38,1.3353
+"m1 gap 6, attractor energy",b0:4,select,32,400,0.1325,0.5,1.7418
+"m1 gap 6, attractor energy",b1:4,select,29,400,0.4525,0.1825,1.746
+"m1 gap 6, attractor energy",b2:4,select,26,400,0.465,0.165,1.7466
+"m1 gap 6, attractor energy",b3:4,select,23,400,0.4375,0.195,1.7442
+"m1 gap 6, attractor energy",b4:4,select,20,400,0.365,0.26,1.7492
+"m1 gap 6, attractor energy",b5:4,select,17,400,0.2525,0.3125,1.7454
+"m1 gap 6, attractor energy",b6:4,select,14,400,0.1475,0.3525,1.7459
+"m1 gap 6, attractor energy",b7:4,select,11,400,0.06,0.3625,1.7445
+"m1 gap 6, attractor energy",b0:8,select,64,400,-0.115,0.7475,2.1903
+"m1 gap 6, attractor energy",b1:8,select,57,400,0.2975,0.3475,2.1848
+"m1 gap 6, attractor energy",b2:8,select,50,400,0.385,0.26,2.1815
+"m1 gap 6, attractor energy",b3:8,select,43,400,0.46,0.1825,2.189
+"m1 gap 6, attractor energy",b4:8,select,36,400,0.4925,0.145,2.4558
+"m1 gap 6, attractor energy",b5:8,select,29,400,0.355,0.2575,2.4558
+"m1 gap 6, attractor energy",b6:8,select,22,400,0.1775,0.3475,2.4621
+"m1 gap 6, attractor energy",b7:8,select,15,400,0.0725,0.365,2.4614
+"m1 gap 6, attractor energy",b0:16,select,128,400,0.0625,0.5825,3.916
+"m1 gap 6, attractor energy",b1:16,select,113,400,-0.055,0.7,3.8868
+"m1 gap 6, attractor energy",b2:16,select,98,400,0.155,0.49,3.9303
+"m1 gap 6, attractor energy",b3:16,select,83,400,0.285,0.3575,3.8783
+"m1 gap 6, attractor energy",b4:16,select,68,400,0.4225,0.2225,3.8644
+"m1 gap 6, attractor energy",b5:16,select,53,400,0.4025,0.2375,3.9785
+"m1 gap 6, attractor energy",b6:16,select,38,400,0.24,0.3175,3.9714
+"m1 gap 6, attractor energy",b7:16,select,23,400,0.09,0.3525,4.0116
+"m1 gap 6, attractor energy",b0:12,select,96,400,-0.03,0.6675,3.0864
+"m1 gap 6, attractor energy",b1:12,select,85,400,0.0275,0.615,3.096
+"m1 gap 6, attractor energy",b2:12,select,74,400,0.2275,0.415,3.0921
+"m1 gap 6, attractor energy",b3:12,select,63,400,0.395,0.2475,3.0887
+"m1 gap 6, attractor energy",b4:12,select,52,400,0.4525,0.1925,3.0925
+"m1 gap 6, attractor energy",b5:12,select,41,400,0.3925,0.2375,3.0933
+"m1 gap 6, attractor energy",b6:12,select,30,400,0.2075,0.345,3.0906
+"m1 gap 6, attractor energy",b7:12,select,19,400,0.0875,0.3625,3.0985
+"m1 gap 6, attractor energy",b0:32,select,256,400,0.14,0.505,7.3984
+"m1 gap 6, attractor energy",b1:32,select,225,400,-0.085,0.7275,7.5622
+"m1 gap 6, attractor energy",b2:32,select,194,400,-0.0475,0.6925,7.5132
+"m1 gap 6, attractor energy",b3:32,select,163,400,0.0775,0.5675,7.512
+"m1 gap 6, attractor energy",b4:32,select,132,400,0.27,0.375,7.7914
+"m1 gap 6, attractor energy",b5:32,select,101,400,0.38,0.265,7.5322
+"m1 gap 6, attractor energy",b6:32,select,70,400,0.2675,0.335,7.475
+"m1 gap 6, attractor energy",b7:32,select,39,400,0.0975,0.3575,7.3567
+"m1 gap 6, attractor energy",b0:3,select,24,400,0.3,0.3425,1.4463
+"m1 gap 6, attractor energy",b1:3,select,22,400,0.425,0.2,1.4429
+"m1 gap 6, attractor energy",b2:3,select,20,400,0.41,0.21,1.4432
+"m1 gap 6, attractor energy",b3:3,select,18,400,0.365,0.2375,1.4429
+"m1 gap 6, attractor energy",b4:3,select,16,400,0.305,0.285,1.4414
+"m1 gap 6, attractor energy",b5:3,select,14,400,0.23,0.3025,1.4416
+"m1 gap 6, attractor energy",b6:3,select,12,400,0.11,0.37,1.4429
+"m1 gap 6, attractor energy",b7:3,select,10,400,0.045,0.385,1.4397
+"m1 gap 6, attractor energy",b0:6,select,48,400,-0.0825,0.7225,1.8719
+"m1 gap 6, attractor energy",b1:6,select,43,400,0.3625,0.28,1.8741
+"m1 gap 6, attractor energy",b2:6,select,38,400,0.4575,0.1825,1.869
+"m1 gap 6, attractor energy",b3:6,select,33,400,0.4925,0.1425,1.8733
+"m1 gap 6, attractor energy",b4:6,select,28,400,0.4175,0.215,1.8684
+"m1 gap 6, attractor energy",b5:6,select,23,400,0.325,0.285,1.8704
+"m1 gap 6, attractor energy",b6:6,select,18,400,0.17,0.3475,1.8733
+"m1 gap 6, attractor energy",b7:6,select,13,400,0.0625,0.3725,1.8692
+"m1 gap 6, attractor energy",b0:64,select,512,400,0.0175,0.6275,14.1146
+"m1 gap 6, attractor energy",b1:64,select,449,400,0.0375,0.6075,13.9799
+"m1 gap 6, attractor energy",b2:64,select,386,400,-0.0925,0.7375,14.1884
+"m1 gap 6, attractor energy",b3:64,select,323,400,-0.1,0.745,13.5506
+"m1 gap 6, attractor energy",b4:64,select,260,400,0.05,0.595,13.8597
+"m1 gap 6, attractor energy",b5:64,select,197,400,0.2625,0.3825,13.9018
+"m1 gap 6, attractor energy",b6:64,select,134,400,0.315,0.315,13.6097
+"m1 gap 6, attractor energy",b7:64,select,71,400,0.12,0.35,14.2076
+"m2 gap 8, attractor energy",k0:1810,gradient,10,400,0.0,0.5225,nan
+"m2 gap 8, attractor energy",k1:2210,gradient,10,400,0.0,0.585,nan
+"m2 gap 8, attractor energy",k2:2620,gradient,10,400,0.0,0.7025,nan
+"m2 gap 8, attractor energy",k3:1790,gradient,10,400,0.0,0.6725,nan
+"m2 gap 8, attractor energy",k4:2000,gradient,10,400,0.0,0.6675,nan
+"m2 gap 8, attractor energy",k5:2480,gradient,10,400,0.0025,0.7475,nan
+"m2 gap 8, attractor energy",k6:1010,gradient,10,400,0.0,0.83,nan
+"m2 gap 8, attractor energy",k7:629,gradient,10,400,0.0,0.92,nan
+"m2 gap 8, attractor energy",k2-4:672,gradient,14,400,0.0,0.68,nan
+"m2 gap 8, attractor energy",k6-7:383,gradient,12,400,0.0,0.8775,nan
+"m2 gap 8, attractor energy",all:165,gradient,24,400,0.0,0.6975,nan
+"m2 gap 8, attractor energy",k0:5320,gradient,10,400,0.0,0.7125,nan
+"m2 gap 8, attractor energy",k1:4650,gradient,10,400,0.0,0.7125,nan
+"m2 gap 8, attractor energy",k2:7050,gradient,10,400,0.0,0.715,nan
+"m2 gap 8, attractor energy",k3:4400,gradient,10,400,0.0,0.69,nan
+"m2 gap 8, attractor energy",k4:5820,gradient,10,400,0.015,0.7825,nan
+"m2 gap 8, attractor energy",k5:7460,gradient,10,400,0.1875,0.7125,nan
+"m2 gap 8, attractor energy",k6:3070,gradient,10,400,0.1875,0.6675,nan
+"m2 gap 8, attractor energy",k7:1250,gradient,10,400,0.0625,0.9325,nan
+"m2 gap 8, attractor energy",k2-4:1510,gradient,14,400,0.0,0.66,nan
+"m2 gap 8, attractor energy",k6-7:787,gradient,12,400,0.02,0.945,nan
+"m2 gap 8, attractor energy",all:475,gradient,24,400,0.01,0.85,nan
+"m2 gap 8, attractor energy",k0:59000,gradient,10,400,0.0,0.8725,nan
+"m2 gap 8, attractor energy",k1:53900,gradient,10,400,0.005,0.875,nan
+"m2 gap 8, attractor energy",k2:53300,gradient,10,400,0.0075,0.855,nan
+"m2 gap 8, attractor energy",k3:24300,gradient,10,400,0.02,0.9125,nan
+"m2 gap 8, attractor energy",k4:28400,gradient,10,400,0.41,0.5525,nan
+"m2 gap 8, attractor energy",k5:25700,gradient,10,400,0.7675,0.2275,nan
+"m2 gap 8, attractor energy",k6:9340,gradient,10,400,0.85,0.14,nan
+"m2 gap 8, attractor energy",k7:2510,gradient,10,400,0.98,0.02,nan
+"m2 gap 8, attractor energy",k2-4:4350,gradient,14,400,0.0,0.8825,nan
+"m2 gap 8, attractor energy",k6-7:1670,gradient,12,400,0.98,0.02,nan
+"m2 gap 8, attractor energy",all:974,gradient,24,400,0.59,0.4125,nan
+"m2 gap 8, attractor energy",h1x4@k7:629,select + k7 gradient,32,400,0.0,0.5375,nan
+"m2 gap 8, attractor energy",h3x4@k7:629,select + k7 gradient,26,400,0.0,0.5575,nan
+"m2 gap 8, attractor energy",h5x4@k7:629,select + k7 gradient,20,400,0.0,0.7375,nan
+"m2 gap 8, attractor energy",h1x8@k7:629,select + k7 gradient,60,400,0.0,0.4425,nan
+"m2 gap 8, attractor energy",h3x8@k7:629,select + k7 gradient,46,400,0.0,0.485,nan
+"m2 gap 8, attractor energy",h5x8@k7:629,select + k7 gradient,32,400,0.0,0.61,nan
+"m2 gap 8, attractor energy",h1x4@k7:1250,select + k7 gradient,32,400,0.435,0.58,nan
+"m2 gap 8, attractor energy",h3x4@k7:1250,select + k7 gradient,26,400,0.3375,0.6525,nan
+"m2 gap 8, attractor energy",h5x4@k7:1250,select + k7 gradient,20,400,0.2425,0.755,nan
+"m2 gap 8, attractor energy",h1x8@k7:1250,select + k7 gradient,60,400,0.7425,0.265,nan
+"m2 gap 8, attractor energy",h3x8@k7:1250,select + k7 gradient,46,400,0.6575,0.3475,nan
+"m2 gap 8, attractor energy",h5x8@k7:1250,select + k7 gradient,32,400,0.4425,0.5625,nan
+"m2 gap 8, attractor energy",h1x4@k7:2510,select + k7 gradient,32,400,1.0,0.0,nan
+"m2 gap 8, attractor energy",h3x4@k7:2510,select + k7 gradient,26,400,1.0,0.0,nan
+"m2 gap 8, attractor energy",h5x4@k7:2510,select + k7 gradient,20,400,1.0,0.0,nan
+"m2 gap 8, attractor energy",h1x8@k7:2510,select + k7 gradient,60,400,1.0,0.0,nan
+"m2 gap 8, attractor energy",h3x8@k7:2510,select + k7 gradient,46,400,0.9975,0.0,nan
+"m2 gap 8, attractor energy",h5x8@k7:2510,select + k7 gradient,32,400,1.0,0.0,nan
+"m2 gap 8, attractor energy",b0:2,select,16,400,0.0,0.3725,1.3662
+"m2 gap 8, attractor energy",b1:2,select,15,400,0.0,0.275,1.3631
+"m2 gap 8, attractor energy",b2:2,select,14,400,0.0,0.3,1.3715
+"m2 gap 8, attractor energy",b3:2,select,13,400,0.0,0.3225,1.3699
+"m2 gap 8, attractor energy",b4:2,select,12,400,0.0,0.295,1.3933
+"m2 gap 8, attractor energy",b5:2,select,11,400,0.0,0.2875,1.3978
+"m2 gap 8, attractor energy",b6:2,select,10,400,0.0,0.2925,1.4003
+"m2 gap 8, attractor energy",b7:2,select,9,400,0.0,0.2625,1.3943
+"m2 gap 8, attractor energy",b0:4,select,32,400,0.0,0.67,1.5119
+"m2 gap 8, attractor energy",b1:4,select,29,400,0.0,0.42,1.519
+"m2 gap 8, attractor energy",b2:4,select,26,400,0.0,0.4125,1.5119
+"m2 gap 8, attractor energy",b3:4,select,23,400,0.0,0.4025,1.5124
+"m2 gap 8, attractor energy",b4:4,select,20,400,0.0,0.3825,1.51
+"m2 gap 8, attractor energy",b5:4,select,17,400,0.0,0.36,1.5226
+"m2 gap 8, attractor energy",b6:4,select,14,400,0.0,0.305,1.5116
+"m2 gap 8, attractor energy",b7:4,select,11,400,0.0,0.2575,1.5159
+"m2 gap 8, attractor energy",b0:8,select,64,400,0.0,0.875,1.3998
+"m2 gap 8, attractor energy",b1:8,select,57,400,0.0,0.7,1.3907
+"m2 gap 8, attractor energy",b2:8,select,50,400,0.0,0.6775,1.4064
+"m2 gap 8, attractor energy",b3:8,select,43,400,0.0,0.6525,1.3902
+"m2 gap 8, attractor energy",b4:8,select,36,400,0.0,0.575,1.39
+"m2 gap 8, attractor energy",b5:8,select,29,400,0.0,0.525,1.3885
+"m2 gap 8, attractor energy",b6:8,select,22,400,0.0,0.39,1.3883
+"m2 gap 8, attractor energy",b7:8,select,15,400,0.0,0.27,1.3937
+"m2 gap 8, attractor energy",b0:16,select,128,400,0.0,0.7475,1.8247
+"m2 gap 8, attractor energy",b1:16,select,113,400,0.0,0.955,1.8327
+"m2 gap 8, attractor energy",b2:16,select,98,400,0.0,0.9275,1.8236
+"m2 gap 8, attractor energy",b3:16,select,83,400,0.0,0.8975,1.8268
+"m2 gap 8, attractor energy",b4:16,select,68,400,0.0,0.8175,1.8255
+"m2 gap 8, attractor energy",b5:16,select,53,400,0.0,0.6625,1.8307
+"m2 gap 8, attractor energy",b6:16,select,38,400,0.0,0.485,1.8324
+"m2 gap 8, attractor energy",b7:16,select,23,400,0.0,0.295,1.8371
+"m3 gap 5, attractor energy",k0:1350,gradient,10,400,0.095,0.4025,nan
+"m3 gap 5, attractor energy",k1:2420,gradient,10,400,0.185,0.52,nan
+"m3 gap 5, attractor energy",k2:2160,gradient,10,400,0.1375,0.58,nan
+"m3 gap 5, attractor energy",k3:1690,gradient,10,400,0.1,0.64,nan
+"m3 gap 5, attractor energy",k4:1490,gradient,10,400,0.0625,0.705,nan
+"m3 gap 5, attractor energy",k5:1130,gradient,10,400,-0.02,0.765,nan
+"m3 gap 5, attractor energy",k6:851,gradient,10,400,0.05,0.7,nan
+"m3 gap 5, attractor energy",k7:502,gradient,10,400,-0.075,0.86,nan
+"m3 gap 5, attractor energy",k2-4:974,gradient,14,400,0.0775,0.7175,nan
+"m3 gap 5, attractor energy",k6-7:410,gradient,12,400,-0.03,0.83,nan
+"m3 gap 5, attractor energy",all:264,gradient,24,400,0.015,0.7975,nan
+"m3 gap 5, attractor energy",k0:4970,gradient,10,400,0.1725,0.565,nan
+"m3 gap 5, attractor energy",k1:8530,gradient,10,400,0.145,0.6275,nan
+"m3 gap 5, attractor energy",k2:6970,gradient,10,400,0.3175,0.475,nan
+"m3 gap 5, attractor energy",k3:4350,gradient,10,400,0.185,0.61,nan
+"m3 gap 5, attractor energy",k4:2840,gradient,10,400,0.1625,0.64,nan
+"m3 gap 5, attractor energy",k5:3070,gradient,10,400,0.45,0.3575,nan
+"m3 gap 5, attractor energy",k6:1850,gradient,10,400,0.435,0.37,nan
+"m3 gap 5, attractor energy",k7:1010,gradient,10,400,0.6075,0.2,nan
+"m3 gap 5, attractor energy",k2-4:2740,gradient,14,400,0.505,0.3025,nan
+"m3 gap 5, attractor energy",k6-7:657,gradient,12,400,0.5975,0.2075,nan
+"m3 gap 5, attractor energy",all:568,gradient,24,400,0.61,0.205,nan
+"m3 gap 5, attractor energy",k0:40700,gradient,10,400,-0.015,0.7875,nan
+"m3 gap 5, attractor energy",k1:47700,gradient,10,400,0.1725,0.63,nan
+"m3 gap 5, attractor energy",k2:37200,gradient,10,400,0.2775,0.53,nan
+"m3 gap 5, attractor energy",k3:35200,gradient,10,400,0.2275,0.585,nan
+"m3 gap 5, attractor energy",k4:11300,gradient,10,400,0.3525,0.46,nan
+"m3 gap 5, attractor energy",k5:12500,gradient,10,400,0.3325,0.48,nan
+"m3 gap 5, attractor energy",k6:6020,gradient,10,400,0.0375,0.7775,nan
+"m3 gap 5, attractor energy",k7:2000,gradient,10,400,-0.065,0.88,nan
+"m3 gap 5, attractor energy",k2-4:6660,gradient,14,400,-0.085,0.8575,nan
+"m3 gap 5, attractor energy",k6-7:1210,gradient,12,400,0.005,0.81,nan
+"m3 gap 5, attractor energy",all:1040,gradient,24,400,-0.03,0.845,nan
+"m3 gap 5, attractor energy",h1x4@k7:502,select + k7 gradient,32,400,0.02,0.79,nan
+"m3 gap 5, attractor energy",h3x4@k7:502,select + k7 gradient,26,400,0.02,0.7925,nan
+"m3 gap 5, attractor energy",h5x4@k7:502,select + k7 gradient,20,400,0.015,0.795,nan
+"m3 gap 5, attractor energy",h1x8@k7:502,select + k7 gradient,60,400,-0.0275,0.84,nan
+"m3 gap 5, attractor energy",h3x8@k7:502,select + k7 gradient,46,400,-0.0175,0.8325,nan
+"m3 gap 5, attractor energy",h5x8@k7:502,select + k7 gradient,32,400,0.01,0.8,nan
+"m3 gap 5, attractor energy",h1x4@k7:1010,select + k7 gradient,32,400,0.4825,0.3325,nan
+"m3 gap 5, attractor energy",h3x4@k7:1010,select + k7 gradient,26,400,0.5075,0.3075,nan
+"m3 gap 5, attractor energy",h5x4@k7:1010,select + k7 gradient,20,400,0.5125,0.3025,nan
+"m3 gap 5, attractor energy",h1x8@k7:1010,select + k7 gradient,60,400,0.4825,0.3325,nan
+"m3 gap 5, attractor energy",h3x8@k7:1010,select + k7 gradient,46,400,0.415,0.4,nan
+"m3 gap 5, attractor energy",h5x8@k7:1010,select + k7 gradient,32,400,0.45,0.365,nan
+"m3 gap 5, attractor energy",h1x4@k7:2000,select + k7 gradient,32,400,-0.1475,0.9625,nan
+"m3 gap 5, attractor energy",h3x4@k7:2000,select + k7 gradient,26,400,-0.1525,0.9675,nan
+"m3 gap 5, attractor energy",h5x4@k7:2000,select + k7 gradient,20,400,-0.16,0.975,nan
+"m3 gap 5, attractor energy",h1x8@k7:2000,select + k7 gradient,60,400,-0.165,0.9775,nan
+"m3 gap 5, attractor energy",h3x8@k7:2000,select + k7 gradient,46,400,-0.17,0.985,nan
+"m3 gap 5, attractor energy",h5x8@k7:2000,select + k7 gradient,32,400,-0.1625,0.9775,nan
+"m3 gap 5, attractor energy",b0:2,select,16,400,0.185,0.3675,1.3281
+"m3 gap 5, attractor energy",b1:2,select,15,400,0.16,0.3025,1.3284
+"m3 gap 5, attractor energy",b2:2,select,14,400,0.1425,0.3225,1.3335
+"m3 gap 5, attractor energy",b3:2,select,13,400,0.0825,0.36,1.333
+"m3 gap 5, attractor energy",b4:2,select,12,400,0.0625,0.3275,1.3388
+"m3 gap 5, attractor energy",b5:2,select,11,400,0.0475,0.3275,1.3298
+"m3 gap 5, attractor energy",b6:2,select,10,400,0.05,0.285,1.3318
+"m3 gap 5, attractor energy",b7:2,select,9,400,0.025,0.33,1.3316
+"m3 gap 5, attractor energy",b0:4,select,32,400,0.1075,0.61,1.7434
+"m3 gap 5, attractor energy",b1:4,select,29,400,0.0975,0.47,1.7431
+"m3 gap 5, attractor energy",b2:4,select,26,400,0.1075,0.455,1.7388
+"m3 gap 5, attractor energy",b3:4,select,23,400,0.05,0.44,1.7456
+"m3 gap 5, attractor energy",b4:4,select,20,400,0.0275,0.4275,1.7547
+"m3 gap 5, attractor energy",b5:4,select,17,400,0.0425,0.3575,1.7469
+"m3 gap 5, attractor energy",b6:4,select,14,400,0.0375,0.2975,1.7397
+"m3 gap 5, attractor energy",b7:4,select,11,400,0.0225,0.3075,1.7438
+"m3 gap 5, attractor energy",b0:8,select,64,400,-0.0925,0.9,2.4964
+"m3 gap 5, attractor energy",b1:8,select,57,400,-0.0125,0.72,2.4802
+"m3 gap 5, attractor energy",b2:8,select,50,400,-0.0275,0.6975,2.4834
+"m3 gap 5, attractor energy",b3:8,select,43,400,-0.0125,0.66,2.4818
+"m3 gap 5, attractor energy",b4:8,select,36,400,-0.03,0.61,2.4849
+"m3 gap 5, attractor energy",b5:8,select,29,400,-0.015,0.4975,2.488
+"m3 gap 5, attractor energy",b6:8,select,22,400,0.025,0.3375,2.481
+"m3 gap 5, attractor energy",b7:8,select,15,400,0.0525,0.275,2.4785
+"m3 gap 5, attractor energy",b0:16,select,128,400,-0.14,0.955,4.0566
+"m3 gap 5, attractor energy",b1:16,select,113,400,-0.12,0.925,3.9245
+"m3 gap 5, attractor energy",b2:16,select,98,400,-0.1325,0.925,3.9582
+"m3 gap 5, attractor energy",b3:16,select,83,400,-0.1125,0.8975,3.992
+"m3 gap 5, attractor energy",b4:16,select,68,400,-0.13,0.87,4.1967
+"m3 gap 5, attractor energy",b5:16,select,53,400,-0.08,0.7525,4.0694
+"m3 gap 5, attractor energy",b6:16,select,38,400,0.0,0.455,4.0645
+"m3 gap 5, attractor energy",b7:16,select,23,400,0.0325,0.2975,4.085
+"m3 gap 5, attractor energy",b0:32,select,256,400,-0.17,0.985,7.9515
+"m3 gap 5, attractor energy",b1:32,select,225,400,-0.1675,0.9825,10.3974
+"m3 gap 5, attractor energy",b2:32,select,194,400,-0.165,0.98,10.4061
+"m3 gap 5, attractor energy",b3:32,select,163,400,-0.175,0.9875,10.3796
+"m3 gap 5, attractor energy",b4:32,select,132,400,-0.1575,0.9575,10.5492
+"m3 gap 5, attractor energy",b5:32,select,101,400,-0.135,0.89,10.5399
+"m3 gap 5, attractor energy",b6:32,select,70,400,-0.0475,0.5825,10.5512
+"m3 gap 5, attractor energy",b7:32,select,39,400,0.035,0.26,10.7623
+"m3 gap 5, attractor energy",b0:64,select,512,400,-0.1675,0.9825,17.6025
+"m3 gap 5, attractor energy",b1:64,select,449,400,-0.185,1.0,17.452
+"m3 gap 5, attractor energy",b2:64,select,386,400,-0.1775,0.9925,17.2387
+"m3 gap 5, attractor energy",b3:64,select,323,400,-0.185,1.0,14.4113
+"m3 gap 5, attractor energy",b4:64,select,260,400,-0.18,0.995,14.4093
+"m3 gap 5, attractor energy",b5:64,select,197,400,-0.165,0.975,14.1906
+"m3 gap 5, attractor energy",b6:64,select,134,400,-0.0725,0.6975,14.2354
+"m3 gap 5, attractor energy",b7:64,select,71,400,0.03,0.3075,14.9514
+"m3 gap 5, collision-aware energy",k0:1350,gradient,10,400,0.03,0.5525,nan
+"m3 gap 5, collision-aware energy",k1:2420,gradient,10,400,0.01,0.5625,nan
+"m3 gap 5, collision-aware energy",k2:2160,gradient,10,400,0.05,0.495,nan
+"m3 gap 5, collision-aware energy",k3:1690,gradient,10,400,0.1175,0.49,nan
+"m3 gap 5, collision-aware energy",k4:1490,gradient,10,400,0.1325,0.5125,nan
+"m3 gap 5, collision-aware energy",k5:1130,gradient,10,400,0.1225,0.445,nan
+"m3 gap 5, collision-aware energy",k6:851,gradient,10,400,0.225,0.27,nan
+"m3 gap 5, collision-aware energy",k7:502,gradient,10,400,0.15,0.28,nan
+"m3 gap 5, collision-aware energy",all:264,gradient,24,400,0.34,0.16,nan
+"m3 gap 5, collision-aware energy",k0:4970,gradient,10,400,-0.025,0.715,nan
+"m3 gap 5, collision-aware energy",k1:8530,gradient,10,400,0.0025,0.7075,nan
+"m3 gap 5, collision-aware energy",k2:6970,gradient,10,400,0.32,0.4125,nan
+"m3 gap 5, collision-aware energy",k3:4350,gradient,10,400,0.315,0.405,nan
+"m3 gap 5, collision-aware energy",k4:2840,gradient,10,400,0.3175,0.4225,nan
+"m3 gap 5, collision-aware energy",k5:3070,gradient,10,400,0.5675,0.195,nan
+"m3 gap 5, collision-aware energy",k6:1850,gradient,10,400,0.555,0.195,nan
+"m3 gap 5, collision-aware energy",k7:1010,gradient,10,400,0.49,0.2825,nan
+"m3 gap 5, collision-aware energy",all:568,gradient,24,400,0.595,0.22,nan
+"m3 gap 5, collision-aware energy",k0:40700,gradient,10,400,-0.0225,0.765,nan
+"m3 gap 5, collision-aware energy",k1:47700,gradient,10,400,0.1175,0.6525,nan
+"m3 gap 5, collision-aware energy",k2:37200,gradient,10,400,0.205,0.5825,nan
+"m3 gap 5, collision-aware energy",k3:35200,gradient,10,400,0.19,0.5975,nan
+"m3 gap 5, collision-aware energy",k4:11300,gradient,10,400,0.3675,0.43,nan
+"m3 gap 5, collision-aware energy",k5:12500,gradient,10,400,0.295,0.5,nan
+"m3 gap 5, collision-aware energy",k6:6020,gradient,10,400,0.0025,0.8075,nan
+"m3 gap 5, collision-aware energy",k7:2000,gradient,10,400,-0.065,0.875,nan
+"m3 gap 5, collision-aware energy",all:1040,gradient,24,400,-0.0425,0.8575,nan
+"m3 gap 5, collision-aware energy",h0x8@k7:502,select + k7 gradient,67,400,0.3875,0.24,nan
+"m3 gap 5, collision-aware energy",h1x8@k7:502,select + k7 gradient,60,400,0.26,0.27,nan
+"m3 gap 5, collision-aware energy",h3x8@k7:502,select + k7 gradient,46,400,0.32,0.2475,nan
+"m3 gap 5, collision-aware energy",h0x16@k7:502,select + k7 gradient,131,400,0.3425,0.365,nan
+"m3 gap 5, collision-aware energy",h1x16@k7:502,select + k7 gradient,116,400,0.3325,0.26,nan
+"m3 gap 5, collision-aware energy",h2x16@k7:502,select + k7 gradient,101,400,0.32,0.25,nan
+"m3 gap 5, collision-aware energy",h0x8@k7:1010,select + k7 gradient,67,400,-0.055,0.84,nan
+"m3 gap 5, collision-aware energy",h1x8@k7:1010,select + k7 gradient,60,400,0.0725,0.6975,nan
+"m3 gap 5, collision-aware energy",h3x8@k7:1010,select + k7 gradient,46,400,0.0775,0.6925,nan
+"m3 gap 5, collision-aware energy",h0x16@k7:1010,select + k7 gradient,131,400,-0.14,0.945,nan
+"m3 gap 5, collision-aware energy",h1x16@k7:1010,select + k7 gradient,116,400,-0.0475,0.8475,nan
+"m3 gap 5, collision-aware energy",h2x16@k7:1010,select + k7 gradient,101,400,-0.04,0.835,nan
+"m3 gap 5, collision-aware energy",h0x8@k7:2000,select + k7 gradient,67,400,-0.0825,0.885,nan
+"m3 gap 5, collision-aware energy",h1x8@k7:2000,select + k7 gradient,60,400,-0.0675,0.875,nan
+"m3 gap 5, collision-aware energy",h3x8@k7:2000,select + k7 gradient,46,400,-0.105,0.905,nan
+"m3 gap 5, collision-aware energy",h0x16@k7:2000,select + k7 gradient,131,400,-0.0825,0.8875,nan
+"m3 gap 5, collision-aware energy",h1x16@k7:2000,select + k7 gradient,116,400,-0.0525,0.855,nan
+"m3 gap 5, collision-aware energy",h2x16@k7:2000,select + k7 gradient,101,400,-0.075,0.87,nan
+"m3 gap 5, collision-aware energy",b0:2,select,16,400,0.2475,0.2325,1.7092
+"m3 gap 5, collision-aware energy",b1:2,select,15,400,0.22,0.1925,1.7106
+"m3 gap 5, collision-aware energy",b2:2,select,14,400,0.2175,0.175,1.6906
+"m3 gap 5, collision-aware energy",b3:2,select,13,400,0.1225,0.25,1.6985
+"m3 gap 5, collision-aware energy",b4:2,select,12,400,0.1125,0.2325,1.7175
+"m3 gap 5, collision-aware energy",b5:2,select,11,400,0.0825,0.2525,1.7111
+"m3 gap 5, collision-aware energy",b6:2,select,10,400,0.0625,0.2625,1.706
+"m3 gap 5, collision-aware energy",b7:2,select,9,400,0.0275,0.3175,1.706
+"m3 gap 5, collision-aware energy",b0:4,select,32,400,0.48,0.135,1.8889
+"m3 gap 5, collision-aware energy",b1:4,select,29,400,0.385,0.1175,1.8884
+"m3 gap 5, collision-aware energy",b2:4,select,26,400,0.38,0.135,1.888
+"m3 gap 5, collision-aware energy",b3:4,select,23,400,0.295,0.135,1.8895
+"m3 gap 5, collision-aware energy",b4:4,select,20,400,0.2025,0.1925,1.8885
+"m3 gap 5, collision-aware energy",b5:4,select,17,400,0.14,0.165,1.8904
+"m3 gap 5, collision-aware energy",b6:4,select,14,400,0.0875,0.2175,1.8863
+"m3 gap 5, collision-aware energy",b7:4,select,11,400,0.035,0.2725,1.8893
+"m3 gap 5, collision-aware energy",b0:8,select,64,400,0.615,0.1325,1.8678
+"m3 gap 5, collision-aware energy",b1:8,select,57,400,0.545,0.075,1.8708
+"m3 gap 5, collision-aware energy",b2:8,select,50,400,0.475,0.1025,1.8736
+"m3 gap 5, collision-aware energy",b3:8,select,43,400,0.3625,0.1275,1.8681
+"m3 gap 5, collision-aware energy",b4:8,select,36,400,0.26,0.155,1.8639
+"m3 gap 5, collision-aware energy",b5:8,select,29,400,0.1425,0.19,1.8598
+"m3 gap 5, collision-aware energy",b6:8,select,22,400,0.06,0.185,1.8589
+"m3 gap 5, collision-aware energy",b7:8,select,15,400,0.0425,0.2425,1.8608
+"m3 gap 5, collision-aware energy",b0:16,select,128,400,0.7075,0.105,2.5526
+"m3 gap 5, collision-aware energy",b1:16,select,113,400,0.685,0.055,2.5563
+"m3 gap 5, collision-aware energy",b2:16,select,98,400,0.66,0.06,2.5927
+"m3 gap 5, collision-aware energy",b3:16,select,83,400,0.5325,0.0875,2.5634
+"m3 gap 5, collision-aware energy",b4:16,select,68,400,0.4025,0.1325,2.5541
+"m3 gap 5, collision-aware energy",b5:16,select,53,400,0.2175,0.1375,2.5631
+"m3 gap 5, collision-aware energy",b6:16,select,38,400,0.09,0.1625,2.5583
+"m3 gap 5, collision-aware energy",b7:16,select,23,400,0.0375,0.2325,2.5616
+"m3 gap 5, collision-aware energy",b0:32,select,256,400,0.5975,0.2175,4.8436
+"m3 gap 5, collision-aware energy",b1:32,select,225,400,0.75,0.055,4.9058
+"m3 gap 5, collision-aware energy",b2:32,select,194,400,0.735,0.0575,4.9028
+"m3 gap 5, collision-aware energy",b3:32,select,163,400,0.71,0.045,4.8968
+"m3 gap 5, collision-aware energy",b4:32,select,132,400,0.525,0.105,4.8977
+"m3 gap 5, collision-aware energy",b5:32,select,101,400,0.2725,0.1475,4.8919
+"m3 gap 5, collision-aware energy",b6:32,select,70,400,0.105,0.1825,4.9183
+"m3 gap 5, collision-aware energy",b7:32,select,39,400,0.04,0.235,4.8984
+"m3 gap 5, collision-aware energy",b0:64,select,512,400,0.455,0.36,9.8379
+"m3 gap 5, collision-aware energy",b1:64,select,449,400,0.7475,0.0675,9.9643
+"m3 gap 5, collision-aware energy",b2:64,select,386,400,0.7575,0.0575,9.8904
+"m3 gap 5, collision-aware energy",b3:64,select,323,400,0.74,0.05,9.8572
+"m3 gap 5, collision-aware energy",b4:64,select,260,400,0.6475,0.085,9.6361
+"m3 gap 5, collision-aware energy",b5:64,select,197,400,0.3275,0.1675,9.6062
+"m3 gap 5, collision-aware energy",b6:64,select,134,400,0.125,0.215,9.4205
+"m3 gap 5, collision-aware energy",b7:64,select,71,400,0.0475,0.2325,9.4104
