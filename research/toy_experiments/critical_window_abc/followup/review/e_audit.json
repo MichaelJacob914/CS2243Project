@@ -1,0 +1,130 @@
+{
+  "fits": 20,
+  "signed_cells": 160,
+  "actor_paths": 655360,
+  "max_signed_success_error": 0,
+  "paired_contrasts": 90,
+  "max_paired_error": 4.656612873077393e-10,
+  "selected_contrasts": {
+    "all prefix_minus_raw_at_0 normalized_auc_early": {
+      "mean": 0.0034145355224609376,
+      "halfwidth": 0.004622580628031909
+    },
+    "all prefix_minus_raw_at_intermediate normalized_auc_early": {
+      "mean": 0.00012302398681640625,
+      "halfwidth": 0.0004962357754920962
+    },
+    "all intermediate_minus_initial_raw normalized_auc_early": {
+      "mean": -0.007808685302734375,
+      "halfwidth": 0.008276030774130302
+    },
+    "all intermediate_minus_initial_prefix normalized_auc_early": {
+      "mean": -0.011100196838378906,
+      "halfwidth": 0.009817028814841559
+    },
+    "all representation_by_actuation_interaction normalized_auc_early": {
+      "mean": -0.0032915115356445313,
+      "halfwidth": 0.005054083974482191
+    },
+    "all prefix_minus_raw_at_0 J_final": {
+      "mean": 0.0,
+      "halfwidth": 0.0
+    },
+    "all prefix_minus_raw_at_intermediate J_final": {
+      "mean": 7.32421875e-05,
+      "halfwidth": 0.001316078571531574
+    },
+    "all intermediate_minus_initial_raw J_final": {
+      "mean": -0.018310546875,
+      "halfwidth": 0.0025133664588764797
+    },
+    "all intermediate_minus_initial_prefix J_final": {
+      "mean": -0.0182373046875,
+      "halfwidth": 0.0024674732093651493
+    },
+    "all representation_by_actuation_interaction J_final": {
+      "mean": 7.32421875e-05,
+      "halfwidth": 0.001316078571531574
+    },
+    "all prefix_minus_raw_at_0 restricted_labels": {
+      "mean": -409.6,
+      "halfwidth": 696.4094777940538
+    },
+    "all prefix_minus_raw_at_intermediate restricted_labels": {
+      "mean": 0.0,
+      "halfwidth": 0.0
+    },
+    "all intermediate_minus_initial_raw restricted_labels": {
+      "mean": -409.6,
+      "halfwidth": 696.4094777940538
+    },
+    "all intermediate_minus_initial_prefix restricted_labels": {
+      "mean": 0.0,
+      "halfwidth": 899.0607698791248
+    },
+    "all representation_by_actuation_interaction restricted_labels": {
+      "mean": 409.6,
+      "halfwidth": 696.4094777940538
+    },
+    "easy prefix_minus_raw_at_0 normalized_auc_early": {
+      "mean": 0.006829071044921875,
+      "halfwidth": 0.009245161256063818
+    },
+    "easy prefix_minus_raw_at_intermediate normalized_auc_early": {
+      "mean": 0.000226593017578125,
+      "halfwidth": 0.0009803752066492783
+    },
+    "easy intermediate_minus_initial_raw normalized_auc_early": {
+      "mean": -0.015700912475585936,
+      "halfwidth": 0.016622766717311076
+    },
+    "easy intermediate_minus_initial_prefix normalized_auc_early": {
+      "mean": -0.022303390502929687,
+      "halfwidth": 0.019673112297726975
+    },
+    "easy representation_by_actuation_interaction normalized_auc_early": {
+      "mean": -0.00660247802734375,
+      "halfwidth": 0.010093809769351087
+    },
+    "easy prefix_minus_raw_at_0 J_final": {
+      "mean": 0.0,
+      "halfwidth": 0.0
+    },
+    "easy prefix_minus_raw_at_intermediate J_final": {
+      "mean": -0.0001708984375,
+      "halfwidth": 0.0023817527570169244
+    },
+    "easy intermediate_minus_initial_raw J_final": {
+      "mean": -0.0426025390625,
+      "halfwidth": 0.006486385946590759
+    },
+    "easy intermediate_minus_initial_prefix J_final": {
+      "mean": -0.0427734375,
+      "halfwidth": 0.005557537927716941
+    },
+    "easy representation_by_actuation_interaction J_final": {
+      "mean": -0.0001708984375,
+      "halfwidth": 0.0023817527570169244
+    },
+    "easy prefix_minus_raw_at_0 restricted_labels": {
+      "mean": -409.6,
+      "halfwidth": 696.4094777940538
+    },
+    "easy prefix_minus_raw_at_intermediate restricted_labels": {
+      "mean": 204.8,
+      "halfwidth": 568.6159575445082
+    },
+    "easy intermediate_minus_initial_raw restricted_labels": {
+      "mean": -614.4,
+      "halfwidth": 696.4094777940538
+    },
+    "easy intermediate_minus_initial_prefix restricted_labels": {
+      "mean": 0.0,
+      "halfwidth": 899.0607698791248
+    },
+    "easy representation_by_actuation_interaction restricted_labels": {
+      "mean": 614.4,
+      "halfwidth": 696.4094777940538
+    }
+  }
+}

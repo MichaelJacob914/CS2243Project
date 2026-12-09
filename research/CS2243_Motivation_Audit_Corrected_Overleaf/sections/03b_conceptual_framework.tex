@@ -1,0 +1,25 @@
+\section*{Diagnostic framework: four questions, not one ``best timestep''}
+The experiments below measure different bottlenecks. A decision can be reversible without satisfying the full task; a task can be feasible without an RL actor selecting the right edit; and a learned score can be exploited by a large candidate bank but not by a single-command actor.
+
+\begin{center}
+\includegraphics[width=.89\linewidth]{figures/conceptual_framework.pdf}
+\end{center}
+\vspace{-.55em}
+{\footnotesize\color{muted}\textbf{Figure.} Reused and typeset from the independent synthesis. Percentages in the four boxes come from different events, evaluation strata and comparisons: safe route reversal at $k=0,11$; joint oracle and learned final success at $k=0,6$; and hard-target critic selection at $k=6$. Arrows order diagnostic questions, not independent events or causal factors.}
+
+\subsection*{Formal distinction between a full oracle and an evaluated candidate bank}
+For an intervention family $\mathcal W_k$, the full known-model reachability ceiling is
+\[
+U_k=\mathbb E_{s,z}\big[\max_{w\in\mathcal W_k}R(s,A_k(s,z,w))\big].
+\]
+For a fixed finite candidate bank $\mathcal B_k(s,z)\subseteq\mathcal W_k$ with a specified construction, define
+\[
+B_k=\Pr\big[\exists w\in\mathcal B_k(s,z):R(s,A_k(s,z,w))=1\big],\qquad
+C_k=\Pr\big[R(s,A_k(s,z,\widehat w_Q))=1\big],
+\]
+where $\widehat w_Q$ maximizes a \emph{learned} critic over the bank. On the same population, $C_k\le B_k\le U_k$; a one-shot actor's success is also bounded by $B_k$ \emph{when its command is included in that bank}. The binary-reward containment also holds \emph{pathwise} for a common context and bank; taking expectations gives the displayed inequalities. Point estimates evaluated on different context banks may invert without contradicting this inclusion.
+
+\textbf{Three questions to carry into the robot discussion:} What is the bounded actuator? Are reward-satisfying edits available? And can the learned selector identify them under the stated candidate and compute budget? Robot success-rate sweeps measure deployed performance, but generally do not provide $U_k$.
+
+\keypoint{The key result is the gap between reachability and selection, not a claim that intermediate steps always outperform initialization.}
+\source{Trajectory A/B/C and D follow-up; \texttt{CONCEPTUAL\_FRAMEWORK.svg} in the accompanying synthesis (also included in this ZIP).}

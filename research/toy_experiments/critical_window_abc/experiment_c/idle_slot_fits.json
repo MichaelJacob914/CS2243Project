@@ -1,0 +1,54 @@
+[
+  {
+    "job": {
+      "k": 0,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    "wall_sec": 251.72332620015368
+  },
+  {
+    "job": {
+      "k": 2,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    "wall_sec": 251.44504919997416
+  },
+  {
+    "job": {
+      "k": 0,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    "wall_sec": 252.61458900012076
+  },
+  {
+    "job": {
+      "k": 2,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    "wall_sec": 252.25742639997043
+  }
+]

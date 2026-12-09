@@ -1,0 +1,13 @@
+# Execution freeze
+
+Use the geometry, schedule and exact finite sampler in [the pilot](../../trajectory_pilot/pilot.py); the full definitions and controls in [the redesign](../../../toy_experiments_critical_window_redesign.md) apply except that the subsequent [plan](../../../plan.md) fixes C's steps at 0, 2, 6 and 11. No task-conditioned denoiser. All nominal tasks have equal probability (two route sides × four signed goals). Touching the obstacle fails; touching the aperture edge succeeds. The free pass is a separate control, not a default.
+
+Use the previous step's clean prediction for the retained center. Step 0 discards the seed but its controller still observes it. Primary feasible set is the absolute unit box. Kick and physical boxes are centered on the base input instead. Identity is generally not command zero. Primary schedule is the 20-input pilot cosine subsequence, t=95,90,…,0 plus the clean transition. Record input level as well as k.
+
+A uses seed 2243001, 4096 independent prefixes with 32 commands per prefix; the unit of inference is the prefix. Use sustained .75/.25 safe-reversal crossings and one-third log-SNR span; report missing crossings as censored. Freeze A before scoring B. Pilot is known; prospective blindness applies only to new samples, not the published signal.
+
+B selects the earliest maximizing interior step on validation seed 2243101 (4096 independent paths per signed task); fixed selected step for each population, evaluate on independent seed 2243102. Held-out geometries never select a step: transfer the nominal choice. Primary effect must beat both endpoints by 2 pp with positive paired 95% lower bounds. For the 5 pp late-loss event select the best over *all* steps on validation, earliest tie; evaluate sustained loss from there on final paths. Assess prediction within one neighboring grid interval; report actual crossings as well as classifications. Controls are secondary, not extra opportunities for a primary claim.
+
+C's actor and noise critic observe identical task and seed data across steps. Primary comparisons, budgets, paired seed-level inference, two-checkpoint crossing, headroom, privileged feasibility-only witness and stronger-training requirements follow the redesign. C owns its disjoint calibration, evaluation, training and confirmation stream manifest. Freeze numeric threshold before the first learning curves. No threshold substitutions. Shortfall is not pure optimization difficulty.
+
+Separate upstream pilot reproduction from newly generated data. Pilot source remains unchanged. A/B/C own their experiment directories, review owns independent evidence. Report denominators, units, splits and devices with outputs; no invented timings or completed runs.

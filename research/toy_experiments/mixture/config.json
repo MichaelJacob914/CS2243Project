@@ -1,0 +1,43 @@
+{
+  "models": {
+    "primary": [
+      0.45,
+      0.25
+    ],
+    "heldout": [
+      0.2,
+      0.5
+    ],
+    "null": [
+      0,
+      0.7
+    ]
+  },
+  "training_levels": 100,
+  "cosine_offset": 0.008,
+  "steps": [
+    20,
+    8
+  ],
+  "radii": [
+    0.02,
+    0.1
+  ],
+  "clipped": {
+    "clean": 1,
+    "epsilon": 2,
+    "action": 1
+  },
+  "rms_target": 0.05,
+  "max_noise_kick": 1,
+  "evaluation_size": 32768,
+  "calibration_size": 4096,
+  "points": 1024,
+  "regenerations": 24,
+  "seeds": {
+    "evaluation": 4123,
+    "calibration": 7221,
+    "diagnostics": 8810,
+    "null_repeat": 8811
+  }
+}

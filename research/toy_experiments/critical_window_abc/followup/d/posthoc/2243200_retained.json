@@ -1,0 +1,23 @@
+{
+  "seed": 2243200,
+  "arm": "retained",
+  "archived_alpha": 0.19327323138713837,
+  "applied_alpha": 0.19327323138713837,
+  "gaussian_rng": 2246608,
+  "updates": 2048,
+  "q_predictions": 524288,
+  "online_labels": 0,
+  "evaluation_labels": 65536,
+  "extra_entropy_policy_samples": 65536,
+  "before_entropy": 0.048817865550518036,
+  "after_entropy": 0.015778470784425735,
+  "seconds": 4.9467257999349385,
+  "before_J": 0.48529052734375,
+  "before_easy": 0.96539306640625,
+  "before_hard": 0.00518798828125,
+  "before_saturation": 0.0,
+  "after_J": 0.483184814453125,
+  "after_easy": 0.96148681640625,
+  "after_hard": 0.0048828125,
+  "after_saturation": 0.0
+}

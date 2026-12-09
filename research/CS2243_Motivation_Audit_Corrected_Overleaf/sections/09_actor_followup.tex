@@ -1,0 +1,24 @@
+\section*{10. Mechanistic follow-up: actor selection, entropy and transfer}
+The follow-up reuses the frozen deterministic sampler, exact oracle and original learner. Here ``stochastic'' refers to actor-command draws during RL updates, \emph{not} a stochastic diffusion sampler. Its strongest evidence points to \emph{actor selection under a particular terminal objective}, not literal absence of successful experiences or a universal failure of the critic to rank good candidates.
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}\toprule
+Controlled arm / test & Post-warm hard positives / seed & Final hard success \\ \midrule
+Original reward-only DSRL & 186.0 & .58\% \\
+Directed command collection & 542.2 & .56\% \\
+Success-weighted action-critic replay & 303.4 & 2.66\% \\
+Both interventions & 620.2 & 2.35\% \\
+\midrule
+Frozen critic, actor continuation \emph{with} entropy bonus & --- & .71\% \\
+Same critics, draws, updates; \emph{zero} entropy bonus & --- & 19.63\% \\
+Known-model task ceiling & --- & 20.49\% \\
+\bottomrule
+\end{tabular}\end{center}
+\fig{.64}{posthoc_entropy.png}{Post-hoc actor-only continuation with frozen critics, matched minibatches and standard-normal noise innovations (not identical realized commands after divergence). Hard-target success rises when the \emph{terminal} entropy coefficient is removed. No additional \emph{training} reward labels were collected.}
+
+\textbf{What is and is not isolated.} Post-warm hard-positive counts exclude a further mean 12.2 positive warm-up labels per fit. All five seeds favor zero terminal entropy; the paired gain is $+18.91\pp$ (unadjusted five-seed $t$ interval $[18.32,19.51]\pp$, exact two-sided sign-flip $p=.0625$). The original critics also identified successful candidates on a dense diagnostic action grid. This shows that \emph{at the frozen terminal critic}, a concentrated one-command actor can recover most of the reachable hard-target success. It \emph{does not} show that suppressing entropy while collecting online data would improve DSRL; that remains untested.
+
+\textbf{Representation (H1b).} At fixed $k=6$, replacing seed coordinates by prefix coordinates in \emph{both the actor and $Q_W$} changes final success by +$.007\pp$ (paired 95\% $t$ interval $[-.124,+.139]\pp$) over five matched training seeds. Early-curve AUC is +$.012\pp$ (interval crosses zero); full normalized AUC is +$.010\pp$ (unadjusted $t$ interval $[+.002,+.018]\pp$, all five signs positive, exact sign-flip $p=.0625$). This tiny exploratory contrast is not an actor-only effect, a meaningful efficiency gain, or equivalence; the raw prefix differs from the seed by only .01843 RMS.
+\textbf{Generalization stress test.} At step 0, changing only the target location drops learned success from 50\% to 0\% despite a 50\% exact ceiling on the shifted targets. This tests transfer of a particular learned actor, not universal infeasibility; the displayed appendix is a 12-row selection; the complete 96-cell summary is included at \texttt{data/transfer\_factorial\_all.csv}.
+\keypoint{Extra positive reward examples and a different frozen terminal actor objective have different effects; neither identifies an online entropy mechanism. The representation comparison changed the actor and command critic together.}
+\source{Follow-up D/E/F reports; archived collection logs, post-hoc continuation JSON, and actor/$Q_W$ representation contrasts.}

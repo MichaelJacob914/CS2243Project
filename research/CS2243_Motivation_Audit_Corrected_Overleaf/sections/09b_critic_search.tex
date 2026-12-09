@@ -1,0 +1,26 @@
+\section*{11. What the two learned critics can select on a finite bank}
+The original reward-only learner fits a clean-action critic $Q_A$ against observed binary rewards, then distills a command-space critic $Q_W$ for the steering actor. We therefore asked whether a critic capable of ranking successful commands already exists, even though the one-shot actor rarely chooses them on hard targets. This is a \emph{post-training diagnostic}, not a new robot evaluation.
+
+\subsection*{One common candidate bank and four selection rules}
+For each of five archived trained models, on the same 2,048 held-out hard-target contexts, evaluate the \emph{same} candidate set: a $17\times17$ grid of near-bounded native commands and the model's own actor proposal ($N=290$). Choose either the actor's one command, the argmax of the learned twin command critic $Q_W$, the argmax of the learned clean-action critic $Q_A$ after decoding, or the hindsight bank-best under true task reward. True reward is used for evaluation and hindsight only, \emph{not} to choose the learned critic's command.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.71in}p{.91in}X@{}}\toprule
+Selection method & Hard success & Work required (excluding common context) \\ \midrule
+One-shot trained actor & 0.52\% & One actor command and suffix decode \\
+Command critic $Q_W$ & 20.61\% & 290 twin-critic command scores; only selected decode required at inference \\
+Clean-action critic $Q_A$ & 20.61\% & 290 candidate suffix decodes plus clean-action critic scores \\
+Hindsight best of bank & 20.61\% & Uses true reward for offline upper bound, not a deployment policy \\
+\bottomrule\end{tabularx}
+\end{center}
+
+\begin{center}\includegraphics[width=.75\linewidth]{figures/critic_search_by_seed.pdf}\end{center}
+\vspace{-.48em}{\footnotesize\color{muted}\textbf{Figure.} Per-seed counts: actor $[9,8,1,15,20]$ successes of 2,048 hard contexts; both learned selectors and bank hindsight each reach $422/2048$ on every seed. The context bank is shared across trained models, so the $5\times2048$ rows are not independent retrainings.}
+
+\subsection*{Interpretation and resource accounting}
+The two critics match bank-best \emph{binary success} on this rectangular task but choose the same command index only $\approx20.4\%$ of the time; equal reward does not imply equal ordering, calibration, or generalizable optimality. Both select a success whenever that bank contains one, but they cannot create missing candidate coverage. The near-boundary grid itself is well suited to these axis-aligned constraints. Unlike the one-shot actor, critic search spends 290 scoring calls; clean-action scoring also decodes 290 candidates. The archived offline implementation decoded all proposals to measure true success, although a deployed $Q_W$ selector would need to decode only its chosen command.
+
+The observed one-shot shortfall can therefore coexist with a critic that selects successful options from a sufficiently broad candidate bank. This complements---but does not equate to---the post-hoc frozen-critic entropy-continuation experiment. A bank with fewer candidates cannot be reconstructed from the saved NPZ alone: complete per-candidate scores and labels were not archived. Neither result identifies a causal mechanism in robotics or shows compute-matched search superiority.
+
+\keypoint{The critic-selection experiment supports a selection limitation \emph{on the specified bank}, not a missing critic representation, a same-cost actor comparison, or a universal reason intermediate steering fails.}
+\source{Archived critic-search implementation and NPZ; independent bank check in \texttt{audit\_2026-12-08/}.}

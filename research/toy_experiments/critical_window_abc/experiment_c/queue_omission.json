@@ -1,0 +1,57 @@
+{
+  "stage": "omission",
+  "workers": 4,
+  "total": 5,
+  "done": [
+    {
+      "k": 0,
+      "seed": 2243200,
+      "arm": "native",
+      "bound": 1.0,
+      "mode": "omit",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243202,
+      "arm": "native",
+      "bound": 1.0,
+      "mode": "omit",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243201,
+      "arm": "native",
+      "bound": 1.0,
+      "mode": "omit",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243203,
+      "arm": "native",
+      "bound": 1.0,
+      "mode": "omit",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243204,
+      "arm": "native",
+      "bound": 1.0,
+      "mode": "omit",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    }
+  ]
+}

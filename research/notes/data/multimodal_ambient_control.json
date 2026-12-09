@@ -1,0 +1,10 @@
+{
+  "modes": 8,
+  "active_dim": 7,
+  "ambient_dim": 32,
+  "normalized_total_covariance": true,
+  "neutral_gaussian_dimensions": 25,
+  "exact_target_decision_invariance_to_background": true,
+  "exact_target_decision_invariance_to_rotation": true,
+  "pilot_draws": 1024
+}

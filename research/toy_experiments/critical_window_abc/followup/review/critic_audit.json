@@ -1,0 +1,62 @@
+{
+  "grid": [
+    {
+      "seed": 2243200,
+      "prefixes": 4096,
+      "hard_grid": 422,
+      "hard_actor": 9,
+      "hard_QA": 422,
+      "hard_QW": 422,
+      "critic_selector_checks": 1024,
+      "nonidentical_argmax_indices": 0
+    },
+    {
+      "seed": 2243201,
+      "prefixes": 4096,
+      "hard_grid": 422,
+      "hard_actor": 8,
+      "hard_QA": 422,
+      "hard_QW": 422,
+      "critic_selector_checks": 1024,
+      "nonidentical_argmax_indices": 0
+    },
+    {
+      "seed": 2243202,
+      "prefixes": 4096,
+      "hard_grid": 422,
+      "hard_actor": 1,
+      "hard_QA": 422,
+      "hard_QW": 422,
+      "critic_selector_checks": 1024,
+      "nonidentical_argmax_indices": 0
+    },
+    {
+      "seed": 2243203,
+      "prefixes": 4096,
+      "hard_grid": 422,
+      "hard_actor": 15,
+      "hard_QA": 422,
+      "hard_QW": 422,
+      "critic_selector_checks": 1024,
+      "nonidentical_argmax_indices": 0
+    },
+    {
+      "seed": 2243204,
+      "prefixes": 4096,
+      "hard_grid": 422,
+      "hard_actor": 20,
+      "hard_QA": 422,
+      "hard_QW": 422,
+      "critic_selector_checks": 1024,
+      "nonidentical_argmax_indices": 0
+    }
+  ],
+  "probes": {
+    "seed_stratum_rows": 40,
+    "verified_rank_and_brier_metrics": 320,
+    "max_diff": 5.847668252401128e-09,
+    "max_direction_saturation_error": 1.6832430116409114e-07,
+    "natural_rewards": 262144,
+    "within_prefix_oracle_pair_rewards": 9826
+  }
+}

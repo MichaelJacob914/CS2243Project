@@ -1,0 +1,23 @@
+\section*{6. Experiment A: when does bounded route authority disappear?}
+To probe simultaneous strategy and precision, we use the verified exact-score trajectory toy. The frozen prior produces eight planar moves from two standardized coefficients, $R$ for route and $E$ for landing:
+\begin{equation}
+ x(s)=-1+2s,\quad y(s)=0.8R[1-|2s-1|]+0.25E\max(0,4s-3),\quad s=j/8.
+\end{equation}
+The executed trajectory must pass a rectangle without touching it and land in an aperture around goal $g$. With route request $D\in\{-1,+1\}$, nominal success is exactly
+\begin{equation}
+\boxed{DR>\frac{7}{12},\qquad |0.25E-g|\le .05.}
+\label{eq:joint}
+\end{equation}
+The route coefficient is a standardized two-component mixture ($\rho=.75$); the endpoint coefficient is Gaussian. The policy is unaware of the requested side or goal. The primary controller replaces the implied noise \emph{absolutely}: $\mathcal I_k=c_k+s_kw$ with $\|w\|_\infty\le1$. The retained estimate $c_k$ can be helpful or restrictive; this is not the same feasible set as an additive kick or a physical displacement cap.
+
+\subsection*{Experiment A: a critical window for safe reversal}
+\fig{.79}{critical-window.png}{Safe-route authority, required command quantiles, budget dependence and sampler refinement. Plots use input $\log(\bar\alpha_k/(1-\bar\alpha_k))$ (noisy to clean) and confirmatory bounds specified after a known pilot. Reversal ignores landing.}
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}\toprule
+Input step $k$ & 0 & 8 & 11 & 14 \\ \midrule
+Max. safe reversal $Q_k(1)$ & 100\% & 66.32\% & 17.82\% & 0\% \\
+\bottomrule
+\end{tabular}\end{center}
+The 75\% and 25\% sustained crossings occur at steps 8 and 11 on the nominal 20-step grid (following its first/last above-threshold convention); they are grid brackets, not a fundamental sharp phase transition. The covariance-matched \emph{Gaussian} also has a localized window. Late loss can arise because the retained route center grows while the available replacement radius shrinks; ``decision commitment'' is operational and actuator-relative. A late gradient-guidance method can behave differently.
+\keypoint{A supports an independently measurable deadline for \emph{bounded safe route reversal}, not an invariant best step for task reward.}
+\source{Unified A/B/C report, Experiment A; 1,568 independently checked authority entries and direct execution validations in reviewer audit.}

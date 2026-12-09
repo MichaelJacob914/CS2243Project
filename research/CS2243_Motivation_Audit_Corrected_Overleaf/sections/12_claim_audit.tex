@@ -1,0 +1,30 @@
+\section*{14. Claim audit and targeted next checks}
+\textbf{Audit scope.} An independent read-only Codex review traced manuscript claims to original code, configurations, raw toy results and available robot aggregates, running five lightweight source-data checks. Analytical calculations and archived-statistic recalculations are distinct from rerunning models; no new rollouts, training or policy inference occurred. See \texttt{audit\_2026-12-08/} for the original reviewer artifacts and \texttt{CLAIM\_AUDIT.md} for our consolidated corrections.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.53in}X p{1.65in}@{}}\toprule
+Risky claim & What is actually supported & Defensible wording \\ \midrule
+Intermediate always best & Nominal native oracle +9.81 pp at $k=6$; altered task held-out $-15.93$ pp; centered-on-input box gains only $.14$--$.33$ pp. & ``Task- and actuator-conditional benefit.'' \\
+New semantic directions & H1a normalized ratio 2.176 to 2.026, but equal physical units reverse the ordering in a separate smooth calculation. & ``Modest coordinate-dependent balance.'' \\
+Actor-only prefix helps & H1b changed actor \emph{and} $Q_W$; final +.007 pp; tiny exploratory full AUC +.010 pp. & ``No detected benefit of these raw features.'' \\
+Individual path retained & 840 initially precise but failed-clearance hard paths; only 658 opposite-sign; bank population intact and permuted close. & ``Retention rescues some paths; reachability drives the aggregate.'' \\
+Semantic route freezes & Safe reversal collapses with bounded control; a Gaussian null also has a window. & ``Actuator- and task-relative deadline.'' \\
+Critic solves actor & Both critics match hindsight \emph{success} at 20.61\% on one 290-candidate bank, actor .52\%; selected commands often differ. & ``Successful bank selection, not universal calibration or equal-cost decoding.'' \\
+Online entropy cause & Zeroing entropy in \emph{frozen-critic terminal continuation} raises hard success .71 to 19.63\%. & ``Post-hoc actor-objective effect only.'' \\
+Toy explains Transport & Robot timing effects are real; no matched robot counterfactual tests the toy's exact mechanisms. & ``Toy-consistent, not causal transfer.'' \\
+\bottomrule\end{tabularx}
+\end{center}
+
+\subsection*{Smallest useful follow-ups, ranked by value and cost}
+\begin{enumerate}[leftmargin=1.55em,label=\textbf{\arabic*.},itemsep=2pt]
+\item \textbf{No new compute:} report seed-level and protocol-specific robot uncertainty; retain the source-defined units and differentiate success rate, critic value, regeneration label and ceiling.
+\item \textbf{Archived-data audit:} report full-bank overlap and rescue counts from \texttt{critic\_search.npz}. Smaller-bank ranking \emph{cannot} be obtained by merely subsampling that NPZ: it lacks all per-candidate scores and labels. A new frozen-critic rescore would be needed.
+\item \textbf{Already completed (CPU):} the independent H1a unit-sensitivity check reverses the ordering. Future margin scalings are worthwhile only if the group seeks an additional, explicitly unit-dependent diagnostic.
+\item \textbf{Future, if robotics compute is available:} matched robot states, actuator and budgets; record candidate-bank-best observed success, critic-selected success and one-shot actor success on the \emph{same bank}. This tests a robot selection bottleneck but requires additional simulator rollouts and is \emph{not necessary} for this Motivation draft.
+\end{enumerate}
+
+\subsection*{Group editorial decision}
+\textbf{Main-paper core:} original intuitions; the four-stage framework; bounded authority and reachability; the paired oracle-versus-actor table; and the robot evidence matrix. \textbf{Possible appendix:} detailed Gaussian quantiles, large-margin proxies, full transfer factorial, and fixed-critic post-hoc controls. Keep explicit negative results rather than selecting only favorable timesteps.
+
+\keypoint{The work supports a diagnostic research question, not a universal superiority theorem. No additional robot compute is required to make the Motivation scientifically defensible.}
+\source{Toy A/B/C and D/E/F reports; source-code verification of \texttt{critic\_search.py}; robotic Exp.~13--15 and 25/28. Limitations indexed in \texttt{CLAIM\_AUDIT.md}.}

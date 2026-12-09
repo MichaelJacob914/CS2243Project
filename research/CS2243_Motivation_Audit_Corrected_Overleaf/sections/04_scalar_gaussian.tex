@@ -1,0 +1,32 @@
+% ===========================================================================
+% PAGE 3
+% ===========================================================================
+\section*{4. First test: steering optima without semantic commitment}
+\subsection*{Model and analytical steering gain}
+The first toy isolates a single two-route sign decision with an exact score:
+\begin{equation}
+B\sim\operatorname{Unif}\{-1,+1\},\quad X=mB+\tau Z,\quad Y_a=\sqrt a X+\sqrt{1-a}\varepsilon,
+\qquad Z,\varepsilon\overset{\rm iid}{\sim}\mathcal N(0,1).
+\end{equation}
+For $\mu_a=\sqrt a\,m$ and $v_a=1-a+a\tau^2$, a positive physical input shift $h$ changes final sign on $-h<Y_a<0$. With an odd increasing unclipped suffix and reward $\mathbf1\{\text{final sign}>0\}$, its \emph{exact forward-law} gain is
+\begin{equation}
+\Delta R(a,h)=\frac12\left[\Phi\left(\frac{h-\mu_a}{\sqrt{v_a}}\right)+\Phi\left(\frac{h+\mu_a}{\sqrt{v_a}}\right)-1\right].
+\label{eq:cdf}
+\end{equation}
+For a small shift $h$, the gain is $h\,p_a(0)+O(h^3)$; the forward-law local optimum of the original model $(m^2,\tau^2)=(.45,.25)$ is $a^*=8/15$. The finite deterministic DDIM sampler starts instead from an \emph{actual} normal seed $Z_0$, with monotone prefix $T_k(Z_0)$. The 20-step grid spans input times 95 to 0, whereas the original 8-step grid begins at 84; their raw optima are therefore not a resolution-only comparison. Its exact physical finite-control improvement is $\Delta R_k(h)=\Phi(T_k^{-1}(h))-{1}/{2}$. This is not the same quantity as the forward-law CDF.
+
+\begin{center}\small
+\begin{tabular}{@{}llrrr@{}}\toprule
+Sampler & Bounded control & Best $k$ & Success gain (pp) & Gain over $k=0$ (pp) \\ \midrule
+20-step DDIM & physical $h=.02$ & 11 & .8710 & .0732 \\
+20-step DDIM & physical $h=.10$ & 11 & 4.3480 & .3652 \\
+20-step DDIM & noise $w=.02$ & 0 & .7978 & 0 \\
+20-step DDIM & noise $w=.10$ & 0 & 3.9828 & 0 \\
+8-step DDIM & physical $h=.10$ & 4 & 4.5068 & .5240 \\
+\bottomrule
+\end{tabular}\end{center}
+\fig{.84}{budgets.png}{Fixed physical and fixed noise-coordinate controls select different times. This original toy assumes an unclipped monotone finite-DDIM suffix; results are gains in sign success, not robot rewards.}
+
+\textbf{A negative result about simple critical-window rules.} The 20-step physical optimum occurs at $k=11$ (input $\bar\alpha=.632516$), while forward sign resolution reaches 50\% later and forward bimodality appears around $k=14$. Even when an interior winner exists, its edge over the adjacent step can be minuscule: only $.00138\pp$ for $h=.02$. Thus identifying a unique argmax is not the same as identifying a meaningful \emph{window} or a robust timing advantage.
+\keypoint{Control coordinates and the finite sampler can determine a timing optimum even before any claimed ``mode commitment.''}
+\source{Gaussian-mixture concise and detailed notes, finite-control CDF and inverse-prefix tables; original 20/8-step repository DDIM schedules.}

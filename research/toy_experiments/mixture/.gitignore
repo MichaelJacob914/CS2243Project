@@ -1,0 +1,4 @@
+# The repository normally ignores results directories; retain this small toy's tables.
+!/results/
+/results/*
+!/results/*.csv

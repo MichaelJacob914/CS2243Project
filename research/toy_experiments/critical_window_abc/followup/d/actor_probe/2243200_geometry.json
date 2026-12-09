@@ -1,0 +1,18 @@
+{
+  "seed": 2243200,
+  "arm": "geometry",
+  "updates": 2048,
+  "state_draws": 524288,
+  "frozen_q_predictions": 0,
+  "privileged_smooth_score_calls": 524288,
+  "evaluation_hard_reward_calls": 65536,
+  "seconds": 3.4647407000884414,
+  "before_J": 0.48529052734375,
+  "before_easy": 0.96539306640625,
+  "before_hard": 0.00518798828125,
+  "before_saturation": 0.0,
+  "after_J": 0.59588623046875,
+  "after_easy": 0.99151611328125,
+  "after_hard": 0.20025634765625,
+  "after_saturation": 0.5306243896484375
+}

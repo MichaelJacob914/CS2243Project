@@ -1,0 +1,234 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.79in]{geometry}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage{enumitem,caption,subcaption,float,needspace}
+\usepackage{hyperref,xcolor,titlesec,fancyhdr}
+\definecolor{ink}{HTML}{1C344C}
+\definecolor{link}{HTML}{2863A1}
+\definecolor{muted}{HTML}{526376}
+\hypersetup{colorlinks=true,linkcolor=link,urlcolor=link,pdftitle={When Does Steering Matter? A Gaussian-Mixture Study}}
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{.7em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{ink}}{\thesubsection}{.65em}{}
+\titlespacing*{\section}{0pt}{.9em}{.35em}
+\titlespacing*{\subsection}{0pt}{.6em}{.2em}
+\setlist[itemize]{leftmargin=1.25em,topsep=2pt,itemsep=1pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{CS2243 | Gaussian-mixture toy}}
+\fancyhead[R]{\small\textcolor{muted}{Concise research notes}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.25pt}
+\setlength{\headheight}{14pt}
+\captionsetup{font=footnotesize,labelfont=bf,skip=4pt}
+% Keep float-only pages top aligned instead of vertically centered.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt}
+\makeatother
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\E}{\mathbb E}
+\newcommand{\pp}{\,\mathrm{pp}}
+\newcommand{\phiN}{\phi}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries\color{ink} When Does Steering Matter?}\\[.25em]
+{\large Exact steering, critical windows, and sampler effects in a Gaussian-mixture toy}\\[.4em]
+{\small CS2243 Project \textbar\ Condensed experimental report \textbar\ December 2026}
+\end{center}
+\vspace{-.5em}\noindent\rule{\linewidth}{.5pt}
+\noindent\textbf{Central conclusion.} For a one-shot sign decision, steering success is controlled by \emph{reachable probability mass near the action boundary}, not by the midpoint of a feature-resolution window. The preferred time varies with intervention units, action difficulty, and finite-sampler geometry. Exact forward-law, finite-DDIM, and Monte Carlo results must not be conflated.
+
+\section{Study design and notation}
+\label{sec:design}
+The equal-weight two-route model and its forward noising law are
+\begin{equation}\label{eq:model}
+B\in\{-1,+1\},\quad X=mB+\tau Z,\quad
+Y_a=\sqrt a\,X+\sqrt{1-a}\,\varepsilon,\qquad Z,\varepsilon\overset{\mathrm{iid}}\sim\mathcal N(0,1).
+\end{equation}
+The generating component $B$ is \emph{not} the executed decision. We reward the generated \emph{sign}: $R(X)=\mathbf 1\{X>0\}$. Put $\mu_a=\sqrt a\,m$ and $v_a=1-a+a\tau^2$. Then $Y_a\mid B=\pm1\sim\mathcal N(\pm\mu_a,v_a)$, and the exact posterior score is $[\mu_a\tanh(\mu_a y/v_a)-y]/v_a$. The original primary case is $m^2=.45$, $\tau^2=.25$ (total variance $.70$); a later sweep fixes $m^2+\tau^2=1$.
+
+\noindent\textbf{Diffusion coordinates.} The intervention input index $k$ increases in the \emph{reverse} denoising direction: $k=0$ is the noisiest input. It is not elapsed robot time. The actual 100-level cosine schedule uses $t=95-5k$ for 20 steps and $t=84-12k$ for 8 steps, with $a_k=\bar\alpha_{t}$ and log-SNR $\log[a_k/(1-a_k)]$. For example:
+\begin{center}\small
+\begin{tabular}{@{}rrrrl@{}}\toprule
+$k$ (20 steps)& training $t$ & $a_k$ & log-SNR & Role in primary experiment\\\midrule
+0&95&.003881&$-5.548$&Noisiest input\\
+10&45&.556069&$.225$&Nearest forward-law $a^*$\\
+11&40&.632516&$.543$&Finite-DDIM physical optimum\\
+12&35&.705753&$.875$&DDPM sign midpoint\\
+19&0&.999369&$7.367$&Last intervention input\\\bottomrule
+\end{tabular}
+\end{center}
+All reported success improvements are \emph{unconditional percentage-point gains} over the unsteered sign-success rate of $50\%$, unless stated otherwise. Unless noted, controls use one positive additive intervention, and the DDIM calculations use an odd, increasing, sign-preserving \emph{unclipped} suffix.
+
+\section{Exact steering-time criteria}
+\label{sec:theory}
+\subsection{Forward-noising reference: finite and infinitesimal control}
+A positive physical displacement $h$ flips precisely $-h<Y_a<0$. Its exact gain for any finite $h$ is
+\begin{equation}\label{eq:forwardfinite}
+\boxed{\Delta R(a,h)=\Prob(-h<Y_a<0)=\frac12\!\left[\Phi\!\left(\frac{h-\mu_a}{\sqrt{v_a}}\right)+\Phi\!\left(\frac{h+\mu_a}{\sqrt{v_a}}\right)-1\right].}
+\end{equation}
+The finite optimum maximizes this CDF expression over $a\in[0,1]$; a stationary point must still be compared with both endpoints. For $h\to0^+$, $\Delta R(a,h)=h\,p_a(0)+O(h^3)$, and
+\begin{equation}\label{eq:forwardlocal}
+\frac{\partial}{\partial a}\log p_a(0)
+=\frac{(1-\tau^2)v_a-m^2}{2v_a^2},\qquad
+ a^*(0^+)=\frac{1-\tau^2-m^2}{(1-\tau^2)^2}
+\end{equation}
+when this is an interior maximum. For the original mixture the local optimum is $8/15=.53333$; exact finite radii $.02$ and $.10$ give $a^*=.533404$ and $.535120$. Replacing fixed physical $h$ by a noise-unit radius $h(a)=\sqrt{1-a}\,w$ changes the objective and its optimum.
+
+\subsection{Finite DDIM: inverse-prefix oracle and local Jacobian}
+The actual deterministic sampler starts from $Z_0\sim\mathcal N(0,1)$. Let $T_k(Z_0)$ be its unsteered input latent at step $k$. Because $T_k$ and the suffix are odd and strictly increasing in this toy, exact finite-control rescue is
+\begin{equation}\label{eq:ddimfinite}
+\boxed{\Delta R_k(h)=\Phi(T_k^{-1}(h))-\tfrac12,
+\quad k^*_{\rm physical}(h)=\arg\max_k T_k^{-1}(h).}
+\end{equation}
+For the repository's additive implied-noise kick $w$, the corresponding input displacement is $c_kw$ with $c_0=1$ and $c_k=\sqrt{1-a_k}$ for $k>0$; hence $k^*_{\rm noise}(w)=\arg\max_k T_k^{-1}(c_kw)$. A separate cap $|w|\le1$ can make some nominally fixed-physical controls infeasible.
+
+For small $h$, the inverse-function theorem gives
+\begin{equation}\label{eq:jacobian}
+\Delta R_k(h)=\frac{\phi(0)}{T_k'(0)}h+O(h^3),\qquad
+k^*_{\rm physical}(0^+)=\arg\min_k T_k'(0),\quad
+k^*_{\rm noise}(0^+)=\arg\max_k\frac{c_k}{T_k'(0)}.
+\end{equation}
+The finite inverse-map calculation is an \emph{exact oracle for this scalar sampler}; the Jacobian is a \emph{local approximation}. Neither is a generic closed-form rule for a clipped, nonmonotone, multidimensional robot policy. The full DDIM derivative recursion and finite-forward stationary condition are retained in \texttt{main\_detailed.tex}.
+
+\section{Primary mixture: what actually happens?}
+\label{sec:primary}
+\begin{table}[!htbp]\centering\small
+\begin{tabular}{@{}llrrrr@{}}\toprule
+Sampler&Control&Best $k$ ($t$)&Gain (pp)&Over $k=0$ (pp)&Over neighbor (pp)\\\midrule
+20-step&Physical $h=.02$&11 (40)&.8710&.0732&.00138\\
+20-step&Physical $h=.10$&11 (40)&4.3480&.3652&.00739\\
+20-step&Noise $w=.02$&0 (95)&.7978&0&.00428\\
+20-step&Noise $w=.10$&0 (95)&3.9828&0&.02128\\
+8-step&Physical $h=.02$&4 (36)&.9029&.1051&.01377\\
+8-step&Physical $h=.10$&4 (36)&4.5068&.5240&.06549\\\bottomrule
+\end{tabular}
+\caption{Exact finite-DDIM optima and reward differences under the original mixture, without a noise-kick cap. Adjacent-step differences are extremely small on the 20-step grid.}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.93\linewidth]{figures/budgets.png}
+\caption{Physical and noise-space control change the preferred time. Forward-law CDFs, finite-DDIM inverse-map values and paired sampled gains are distinct. Pointwise plotted error bars are not intervals for between-step differences.}\label{fig:budget}
+\end{figure}
+The physical optimum $k=11$ ($a_k=.632516$) precedes the forward-law sign's $50\%$ resolved level ($k=13$) and forward-law bimodality ($k=14$). At $k=11$ the forward sign is only $42.3\%$ resolved. These \emph{forward} diagnostics do not describe deterministic-DDIM prefix uncertainty. The DDPM sign midpoint at $k=12$ incurs just $.00393\pp$ regret for $h=.02$; the physical optimum itself beats its better neighbor by only $.00138\pp$. \textbf{An optimal step exists but is not a sharp commitment time.}
+
+\section{Standardization reveals a sampler effect}
+\label{sec:standardized}
+Set $m^2+\tau^2=1$ and write $p=m^2$. Then $v_a=1-ap$, and the forward-law boundary density obeys
+\begin{equation}\label{eq:std}
+p_a(0)=\frac{e^{-ap/[2(1-ap)]}}{\sqrt{2\pi(1-ap)}},\qquad
+\frac{\partial}{\partial a}\log p_a(0)= -\frac{ap^2}{2(1-ap)^2}\le0.
+\end{equation}
+Thus the \emph{forward-law infinitesimal} physical optimum is the noisiest level (all levels tie for $p=0$). Tested forward-law \emph{finite} physical radii $.02$ and $.10$ also favor $a=0$. \textbf{Finite DDIM differs}: its prefix marginals do not in general equal the forward marginals, even when the score is exact.
+
+\begin{table}[!htbp]\centering\small
+\begin{tabular}{@{}rrrrrr@{}}\toprule
+$m^2$&$\tau^2$&Forward best $a$&Exact DDIM $k$ ($t$)&Sampled $k$&DDIM vs $k=0$ (pp)\\\midrule
+.00&1.00&all tie&19 (0)&19&.0476\\
+.20&.80&0&19 (0)&19&.0364\\
+.30&.70&0&11 (40)&11&.0187\\
+.40&.60&0&8 (55)&8&.0144\\
+.60&.40&0&6 (65)&6&.0104\\
+.80&.20&0&5 (70)&5&.0083\\
+.95&.05&0&4 (75)&4&.0074\\\bottomrule
+\end{tabular}
+\caption{Representative standardized configurations: 20-step DDIM, fixed physical $h=.02$. The continuous-forward optimum and finite-DDIM optimum refer to different distributions.}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.93\linewidth]{figures/standardized_threeway_gain.png}
+\caption{Three-way test: analytical forward-law CDF gain at the schedule's $a_k$, exact finite-DDIM gain from prefix inversion, and paired sampled DDIM gains.}
+\end{figure}
+Across 19 standardized mixtures and two DDIM grids, the Monte Carlo-selected step matched the exact finite-DDIM winner in \textbf{113/114} sampled cases (655,360 paired initial draws per case); the lone mismatch incurred only $.00015\pp$ exact regret. Fixed noise-space interventions chose $k=0$ throughout the tested parameter and budget sweep. Intermediate finite-DDIM optima even appear in unimodal mixtures (e.g., $m^2=.30$).
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.85\linewidth]{figures/step_convergence_fixed_start.png}
+\caption{With initial and final noise levels fixed, increasing the number of deterministic DDIM steps reduces the gain over step 0. This supports a discretization contribution, but is not a proof of convergence.}\label{fig:refine}
+\end{figure}
+At $m^2=.30$, the best-over-initial advantage at $h=.02$ decreases from $.1047\pp$ (8 steps) to $.0187\pp$ (20 steps) and $.0018\pp$ (96 steps). Even $m=0$ (pure Gaussian, no modes) develops a late physical-steering preference under finite DDIM. \textbf{A preferred step cannot by itself establish semantic route commitment.}
+
+\Needspace{9\baselineskip}
+\section{Minimum control, quantiles, and adaptivity}
+\label{sec:control}
+For an initially negative action and a sign-preserving DDIM prefix, the infimal physical displacement required to flip it is $H_k=-T_k(Z_0)$ conditional on $Z_0<0$. The mean, a fixed-radius rescue quantile, and the mean of individualized minimum costs among the easiest $q$ fraction are, respectively,
+\begin{align}\label{eq:quantiles}
+\bar h_k&=2\int_0^\infty T_k(z)\phi(z)\,dz,\\
+h_k(q)&=T_k\!\left(\Phi^{-1}\!\left(\frac{1+q}{2}\right)\right),\qquad 0<q<1,\\
+\bar h_k(q)&=\frac{2}{q}\int_0^{\Phi^{-1}((1+q)/2)}T_k(z)\phi(z)\,dz.
+\end{align}
+The \emph{fixed} radius $h_k(q)$ rescues $q$ of negative bases; $\bar h_k(q)$ instead averages \emph{per-instance} minimum controls among those easiest $q$. The noise-space equivalents divide by $c_k$. A Gaussian tail makes the radius for \emph{guaranteed} 100\% rescue unbounded, even though its mean is finite.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.92\linewidth]{figures/quantile_threshold_curves.png}
+\caption{Fixed radius needed to rescue fraction $q$ of negative bases. Different rescue targets can favor different physical timesteps; noise-space radius has a different preference.}
+\end{figure}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.92\linewidth]{figures/quantile_mean_curves.png}
+\caption{Mean of individualized minimum physical/noise controls among the easiest $q$ fraction. This is \emph{not} the cost of applying one common kick.}
+\end{figure}
+\begin{table}[!htbp]\centering\small
+\begin{tabular}{@{}lrrl@{}}\toprule
+Quantity&Best physical $k$&Value&Interpretation\\\midrule
+Fixed radius for 10\% rescue&11&.1151&Near-boundary subset\\
+Fixed radius for 50\% rescue&12&.6099&Median-negative action\\
+Fixed radius for 90\% rescue&19&1.2486&Tail subset\\
+Mean among easiest 10\%&11&.0575&Individualized control\\
+Mean among easiest 90\%&14&.5817&Individualized control\\
+Mean over all negative bases&19&.6774&Best global fixed effort\\\bottomrule
+\end{tabular}
+\caption{Primary-mixture control optima on the 20-step DDIM grid. The optimal step depends on whether one minimizes a fixed required radius or a mean individualized cost.}
+\end{table}
+
+\noindent\textbf{Adaptivity does not always increase binary coverage.} At a fixed radius, the rescuable sets in one context are nested intervals of the same initial noise, so a selector observing $Z_0$ cannot beat the best fixed step on binary success. Yet an individualized-cost oracle reduces mean physical control from $.677413$ to $.655389$ (\textbf{3.251\%}), while noise-space cost remains $.797885$ under both fixed and adaptive choices.
+
+\noindent\textbf{Two contexts can create headroom.} At physical $h=.10$, the equally weighted primary and held-out mixtures have different preferred steps. Gains (pp) over the $50\%$ baseline are:
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}\toprule
+Information at selection (75\%-accurate cue)&All steps&Noise-kick cap $\le1$\\\midrule
+Neither cue nor initial noise&4.46046&4.46046\\
+Initial noise only&\textbf{4.61746}&\textbf{4.60542}\\
+Context cue only&4.48572&4.48572\\
+Both noise and cue&\textbf{4.61746}&\textbf{4.60542}\\\bottomrule
+\end{tabular}
+\end{center}
+The $+.15700\pp$ noise-aware improvement is small and arises because one timetable works for both contexts on the overlapping rescue region. $Z_0$ does \emph{not} identify context; the context cue adds nothing \emph{after} observing $Z_0$ in this specific example. Without initial noise, an informative cue must exceed $54.66\%$ accuracy to change the chosen step; a counterexample with conflicting step preferences on the same noise interval restores positive cue value even given $Z_0$. No controller is trained.
+
+\Needspace{9\baselineskip}
+\section{What do critical windows predict?}
+\label{sec:windows}
+A critical-window midpoint measures when a feature becomes predictable, not how much reward-relevant probability mass a given actuator can reach. For the exact \emph{Bayes route-label} curve in the known mixture, $\mathcal R_B(a)=G(am^2/v_a)$ with $G(\rho)=\E[\tanh^2(\rho B+\sqrt\rho Z)]$. The entire curve, calibrated noise levels and assumed model can reconstruct the \emph{forward-law} steering gain. An empirical stochastic-DDPM sign-resolution curve is not this Bayes route curve; it also does not recover the finite-DDIM prefix map.
+
+\begin{table}[!htbp]\centering\small
+\begin{tabular}{@{}lrr@{}}\toprule
+Predictor on 24 small-budget cases&Exact winners&Mean exact reward regret (pp)\\\midrule
+DDPM sign-window midpoint&2/24&.558\\
+DDPM window onset proxy&0/24&.305\\
+Frozen Exp.~15 rule&2/24&.458\\
+Full model-based route resolution&12/16&.0076\\
+Empirical DDIM prefix density (one seed)&24/24&0\\
+Analytical DDIM Jacobian&24/24&0\\\bottomrule
+\end{tabular}
+\caption{Uncapped $.02/.10$ physical and noise budgets across primary and held-out mixtures, Gaussian nulls and two step grids. The route-label predictor is defined for only 16 cases. These are \emph{regret} comparisons, not significance tests.}
+\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.90\linewidth]{figures/timing_regret.png}
+\caption{Exact finite-DDIM regret of choosing each rule's predicted intervention step. Adjacent-step mistakes can be nearly costless; changes of control units can be much more consequential.}
+\end{figure}
+\noindent\textbf{Density-estimation robustness.} Across 20 calibration seeds, the empirical boundary-density predictor had exact-step accuracy of $87.08\%$, $91.25\%$, $97.92\%$ and $100\%$ at 256, 512, 1,024 and 4,096 trajectories, respectively. Mean regret was $.00311$, $.00182$, $.00035$ and $0\pp$. Every small-budget miss was one step late (max loss $.06549\pp$). But at physical radius $h=1$, all 20 seeds failed on both primary grids even at 4,096 samples: the local method lost $1.8736\pp$ (20-step) and $2.6661\pp$ (8-step). This is \emph{finite-reach approximation error}, not insufficient calibration.
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.82\linewidth]{figures/density_robustness.png}
+\caption{Sample-size robustness of the empirical DDIM boundary-density timing predictor. Shading shows seed range, not confidence intervals.}
+\end{figure}
+
+\Needspace{9\baselineskip}
+\section{Interpretation, limits, and file guide}
+\label{sec:outlook}
+\noindent\textbf{Established in the scalar toy:} (i) reachable boundary mass gives exact finite-control success; (ii) budget and difficulty shift optimal timing; (iii) feature-resolution windows are not sufficient timing rules; (iv) fixed-step success and adaptive effort are different objectives; and (v) even a standardized Gaussian can exhibit an apparent finite-DDIM timing preference because of discretization.
+
+\noindent\textbf{Not established for robot policies:} These are one-shot scalar sign decisions under an exact score and a monotone suffix. They do not identify a semantic commitment moment in a robot policy, predict multivariate action changes, or prove gains in closed-loop task success. Large-radius physical steps may violate a unit noise-kick cap. Most timing optima here are shallow; report \emph{reward regret and noise level}, not only the winning step index.
+
+\noindent\textbf{Where to look next.} The experiment implementation resides at \path{research/toy_experiments/mixture/}. This ZIP contains all companion CSVs under \texttt{data/}, all original figures under \texttt{figures/}, and three GIFs under \texttt{animations/}. Key files are \texttt{data/standardized\_empirical\_comparisons.csv}, \texttt{data/timing\_predictors.csv}, \texttt{data/minimum\_control.csv}, and \texttt{data/schedule.csv}. \texttt{main\_detailed.tex} preserves the complete derivations, additional tables, figure gallery, and reproduction instructions. The next separate experiment is \emph{branch-and-select}: candidate coverage versus imperfect ranking on the \emph{same} candidate banks.
+
+\end{document}

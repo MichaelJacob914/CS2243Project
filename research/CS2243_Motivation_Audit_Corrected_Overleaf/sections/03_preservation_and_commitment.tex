@@ -1,0 +1,35 @@
+\section*{3. Partial-trajectory preservation, commitment, and what to test}
+\subsection*{H3. Can one edit a bad component while retaining a good one?}
+A trajectory can have the right landing point but the wrong obstacle side, or vice versa. Initial \emph{absolute} noise replacement discards the base seed. A later replacement can retain the model's current clean estimate, potentially preserving useful endpoint structure. For a deterministic sampler, compare three interventions applied at the same step input $u_k$:
+\begin{equation}
+\mathcal I_k^{\rm abs}=c_k+s_kw,\qquad
+\mathcal I_k^{\rm kick}=u_k+s_k\Delta,\qquad
+\mathcal I_k^{\rm phys}=u_k+v.
+\label{eq:actuators}
+\end{equation}
+The primary replacement has $c_0=0,s_0=1$; for $k>0$, its center is the \emph{previous-step} predicted clean action re-noised at the current level, with $s_k=\sqrt{1-\bar\alpha_k}$. The relative kick and physical displacement use coordinatewise $\ell_\infty$ boxes (not Euclidean balls). A zero \emph{absolute} replacement is generally \emph{not} a no-op; the alternative feasible boxes also have different centers. Thus better success can reflect \emph{expanded reachability} or changed control strength, rather than retention of the \emph{same} good partial action. Endpoint-zeroing, seed permutation, and goal recentering help separate these mechanisms.
+
+\subsection*{H4. Is there an operational loss of late-stage authority?}
+The intuitive idea of ``commitment'' is that a bounded edit may no longer reverse a task-relevant choice. Let $d(A)$ denote the executed route and $A^{\rm base}$ the unsteered action. Define the \emph{safe reversal authority}
+\begin{equation}
+Q_k(W)=\Prob_{s,z}\!\left[\exists w\in\mathcal W_k(W):
+ d(A_k(s,z,w))\neq d(A^{\rm base}),\ \mathrm{safe}(A_k(s,z,w))\right].
+\label{eq:authority}
+\end{equation}
+A \emph{critical window} is a region where $Q_k(W)$ falls sharply under a \emph{specified} actuator and budget; the sustained 75\%/25\% thresholds were specified for confirmatory A/B/C analysis \emph{after a trajectory pilot was known}, rather than preregistered before all evidence. Here the event is an opposite \emph{safe route} from the unsteered route; the base action may itself be unsafe, and landing is unrestricted. This need not be a semantic mode split, a posterior-entropy transition, or mathematical irreversibility. A fully invertible deterministic decoder can still be effectively irreversible under a small bounded command.
+
+\subsection*{From intuition to discriminating toy experiments}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.22in}X X@{}}\toprule
+Investigation & Independent measurement & What would weaken the motivation? \\ \midrule
+Scalar Gaussian control & Exact sign-switch gain; standardized data; finite-DDIM and physical/noise budgets & Intermediate optimum disappears after normalization/refinement \\
+A. Critical window & Safe route reversibility $Q_k$, control-radius quantiles; Gaussian null & Window due mainly to actuator shrinkage, not distribution-specific commitment \\
+B. Task effectiveness & Exact joint route + landing oracle; retention/reachability ablations & Step 0 is already optimal, or gains vanish under matched physical constraints \\
+C. Learnability & Five-seed reward-only curves; oracle gap; diagnostic actor/critic tests & Similar learning curves or failure to exploit additional oracle headroom \\
+\bottomrule\end{tabularx}\end{center}
+
+\textbf{Why these are relevant to robotics.} Initial, fixed intermediate and late steering should be compared on both task performance and \emph{which decisions remain feasible}. An adaptive selector only has potential if different contexts actually have different best steps and there is accessible information to choose between them. A route-reversal cutoff alone does not certify adaptive headroom or the best reward timestep.
+
+\textbf{Interpretation rule.} The following toys were developed alongside/after initial robot observations. They are \emph{retrospective mechanistic tests}, not a claim that their numerical results historically preceded and motivated every robot run.
+\keypoint{We will assess the intuitions against controls rather than use the intuitions to label the outcomes.}
+\source{A/B/C redesign, validated trajectory pilot, and completed Gaussian/trajectory studies.}

@@ -1,0 +1,207 @@
+{
+  "stage": "physical",
+  "workers": 4,
+  "total": 20,
+  "done": [
+    {
+      "k": 2,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243200,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243201,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243201,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243201,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243201,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243202,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243202,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243202,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243202,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243203,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243203,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243203,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243203,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243204,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243204,
+      "arm": "physical",
+      "bound": 0.25,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 0,
+      "seed": 2243204,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    },
+    {
+      "k": 2,
+      "seed": 2243204,
+      "arm": "physical",
+      "bound": 0.5,
+      "mode": "raw",
+      "horizon": 32768,
+      "ratio": 1,
+      "device": "cpu"
+    }
+  ]
+}

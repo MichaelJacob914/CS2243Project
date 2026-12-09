@@ -1,0 +1,29 @@
+# What transfers from the toy to a robot?
+ 
+**The transferable result is a diagnostic, not a timestep.** A within-task timing comparison measures the intervention actually applied. It does not isolate what the latent represents. Here *k* counts steps from initial noise; equal indices in different samplers are not equal noise levels. Robot “success” below is rollout performance, not a reachability oracle.
+
+| Question | Direct toy evidence | Direct robotic evidence | Consistent interpretation | Counterevidence / unresolved test |
+|---|---|---|---|---|
+| Intermediate or initial? | B/C: moving 0→6 raises attainable joint success 50.00→59.81%, but lowers final learned success 50.00→48.17%. | [15]: Transport fixed 0/3/5 = .832/.896/.910 (three seeds); Avoid m1 solved at 12k steps for k2–4 vs 28k for k0 in the reported comparison. | A fixed intermediate edit can be useful; distinguish learning speed from final success. | [15]: no consistent early-vs-window win on π0.5. [25]: across its tested Avoid cells, early DSRL learns fastest; select’s task-specific ranking does not transfer. Neither study identifies a universal optimum. |
+| When is a route still editable? | A: bounded safe reversal of the unsteered route drops from 100% at k0 to 66.3% at k8, 17.82% at k11 and 0% at k14. A matched Gaussian has a **narrower** window. | [14]: cluster-label window narrower than Gaussian null at 57% of clustered Transport states; label midpoints about k5.5–5.9, critic value k16–17. | Features can resolve at different times; a deadline for one decision need not optimize reward. | Regeneration spread is not maximum safe reversal. Late gradient guidance works in some π0.5 and Avoid conditions [19], [21]; in Avoid m1 gap 7, k7 gives +.83 vs base. Different actuators, not a refutation of A. No robot safe-reversal curve established here. |
+| Does retaining *this* trajectory matter? | B: zeroing the landing center removes the population gain. Permuting centers gives 59.84% vs 59.86% intact, yet rescue on 840 initially good-landing, wrong-route hard paths falls from 98.57% to 19.88%. | [21], [24]: branching from a shared prefix sometimes helps in-support targets; changing the selection score changes which depth works. No paired robot center-permutation ablation. | Retained variation can expand reachable landings; retaining identity can rescue particular paths. These are different benefits. | Population gain does not require the original pairing in B. Robot gains could reflect proposal quality or score alignment instead; need paired preservation of a correct subgoal **and** repair of an incorrect one. |
+| How much control is being compared? | B: best population advantage over initial falls to .14/.33 percentage points (pp) with matched physical input radii .25/.50. At goal .30 feasibility changes under exact clean transport; .31/.35 remain outside initial reach. | [13]: equalizing mean action spread does not equalize gripper authority. [22], [24]: changing collision penalty, candidate budget or scoring changes the preferred branch depth. | Specify command coordinates, bound, grid/endpoints, score and compute before interpreting a timing advantage. | Input displacement is not output RMS. Neither toy grid refinement nor robot calibration isolates a sampler-discretization cause of robot gains. |
+| Does attainable reward predict achieved reward? | C: k6 hard ceiling 20.49%, one-shot actor 0.60%. F: changing only targets at k0 gives 0% learned vs 50% attainable. | [13]: equal-compute critic search over (k,w) vs w at k0 gives .878 vs .873 pooled (p=.83); both outperform the plain actor by ~.05. | Useful commands may exist even when the actor rarely chooses them. Best-of-N shows a feasible policy, **not** an upper bound. | [20], [23]: geometric guidance/select gave little useful Transport signal; select hurt on Square. [28]: learned-value Transport select *did* improve success (N=32: +.185 at k11 vs +.010 at k0). Score and budget matter; robot ceilings unknown. |
+| Is the bottleneck exploration, critic or actor? | D: directed collection nearly triples hard positives (186→542/seed) without actor gain; replay weighting alone adds 2.08 pp hard success. Same-bank critic selection reaches grid-best 20.61% vs actor 0.52% at 290 candidates. | [26]: learned scores exhibit early-step degradation at large N in 15/16 critic runs (one ceiling exception); coverage pattern varies by policy. [27]: frozen probe rule transfers to learned energy (mean regret .010 for N≤16). | Ranking available candidates, local guidance and one-shot selection are different capabilities. Even a useful critic can be exploited by search. | D’s entropy contrast identifies a terminal frozen-critic effect only. [13] dip persisted under its tested fixes. Neither identifies early critic error, entropy, or rare labels as the cause of robot learning dynamics. |
+
+**Primary sources.** Toy [A–C](../toy_experiments/critical_window_abc/REPORT.md) and [D–F](../toy_experiments/critical_window_abc/followup/REPORT.md). Robot numbers are within-report contrasts; no pooling across tasks, training seeds, scores or search budgets. Differences between observed best settings are descriptive unless the source reports a prespecified comparison.
+
+[13]: ../../exp_13_kick_headroom_dip_2026-11-10.md
+[14]: ../../exp_14_critical_windows_2026-11-10.md
+[15]: ../../exp_15_window_rule_2026-11-24.md
+[19]: ../../exp_19_guidance_2026-12-03.md
+[21]: ../../exp_21_redirect_select_2026-12-03.md
+[22]: ../../exp_22_step_estimator_2026-12-04.md
+[23]: ../../exp_23_robomimic_select_2026-12-05.md
+[25]: ../../exp_25_dsrl_vs_select_2026-12-06.md
+[26]: ../../exp_26_value_energy_2026-12-07.md
+[27]: ../../exp_27_base_critic_2026-12-07.md
+[28]: ../../exp_28_robomimic_value_2026-12-07.md
+
+[20]: ../../exp_20_robomimic_guidance_2026-12-03.md
+[24]: ../../exp_24_iterated_select_2026-12-06.md

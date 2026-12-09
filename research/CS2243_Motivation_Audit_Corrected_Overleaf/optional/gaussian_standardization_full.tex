@@ -1,0 +1,28 @@
+% PAGE 4
+
+\section*{5. Standardized mixtures: how much is a discretization artifact?}
+Robotic diffusion data are commonly normalized. Impose $m^2+\tau^2=1$, and set $p=m^2$. The forward mixture has unit marginal variance at all noise levels. Its decision-boundary density satisfies
+\begin{equation}
+p_a(0)=\frac{\exp[-ap/(2(1-ap))]}{\sqrt{2\pi(1-ap)}},\qquad
+\frac{d}{da}\log p_a(0)=-\frac{a p^2}{2(1-ap)^2}\le0.
+\label{eq:standard}
+\end{equation}
+Therefore \emph{infinitesimal fixed-physical forward-law steering} favors the noisiest end (or ties when $p=0$). The tested small finite physical radii .02 and .10 do too. Yet finite DDIM, with its own prefix distribution, frequently favors a later input.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}\toprule
+$m^2$ & $\tau^2$ & Forward $a^*$ (small $h$) & DDIM best $k$ & Over initial (pp) \\ \midrule
+.00 & 1.00 & all tie & 19 & .0476 \\
+.20 & .80 & 0 & 19 & .0364 \\
+.30 & .70 & 0 & 11 & .0187 \\
+.40 & .60 & 0 & 8 & .0144 \\
+.60 & .40 & 0 & 6 & .0104 \\
+.80 & .20 & 0 & 5 & .0083 \\
+.95 & .05 & 0 & 4 & .0074 \\
+\bottomrule
+\end{tabular}\end{center}
+\fig{.87}{step_convergence_fixed_start.png}{For fixed physical $h=.02$ and fixed initial/final noise levels, the finite-DDIM advantage over step 0 decreases as the number of denoising steps increases.}
+
+At $m^2=.30$, the advantage contracts from $.1047\pp$ (8 steps) to $.0187\pp$ (20) and $.0018\pp$ (96). Even a pure Gaussian ($m=0$), with \emph{no discrete modes}, has a late physical-steering preference under finite DDIM. In the standardized comparison, Monte Carlo chose the same finite-DDIM optimum as the inverse-prefix oracle in 113 of 114 cases (the lone error cost only $.00015\pp$). That validates the numerical finite sampler, not a universal semantic mechanism.
+\keypoint{A local optimum inside the denoising trajectory is not automatically evidence for a latent ``decision-formation phase.'' The standardized controls shift attention to intervention budgets, discretization, and actual controllability.}
+\source{Standardized 19-mixture sweep, analytical-versus-sampled comparison, and fixed-endpoint 8/20/48/96-step refinement.}

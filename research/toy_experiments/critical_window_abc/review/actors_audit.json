@@ -1,0 +1,13 @@
+{
+  "completed_runs": 20,
+  "by_regime": {
+    "native_1.0_raw_n32768_u1": 20
+  },
+  "actor_trajectory_checks": 1966080,
+  "max_abs_signed_task_success_error": 0,
+  "tests": [
+    "untouched_nominal",
+    "heldout_narrow",
+    "heldout_wide"
+  ]
+}

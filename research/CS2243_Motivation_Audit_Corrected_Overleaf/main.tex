@@ -1,0 +1,73 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.72in,top=0.73in,bottom=0.76in]{geometry}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx,booktabs,tabularx,array,multirow}
+\usepackage{enumitem,caption,subcaption,float,needspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage[square,numbers,sort&compress]{natbib}
+\usepackage{hyperref,xcolor,titlesec,fancyhdr}
+\definecolor{ink}{HTML}{1C344C}
+\definecolor{link}{HTML}{21649C}
+\definecolor{muted}{HTML}{536476}
+\definecolor{sea}{HTML}{087F81}
+\hypersetup{colorlinks=true,linkcolor=link,urlcolor=link,citecolor=link,pdftitle={Intermediate Diffusion Steering: Audit-Corrected Motivations and Mechanistic Evidence}}
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{ink}}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{.58em}{.31em}
+\titlespacing*{\subsection}{0pt}{.43em}{.13em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.29em}
+\setlength{\textfloatsep}{6pt}
+\setlength{\intextsep}{6pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1pt}
+\captionsetup{font=footnotesize,labelfont=bf}
+\setlist[itemize]{leftmargin=1.24em,topsep=2pt,itemsep=1pt,parsep=0pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize\textcolor{muted}{CS2243  /  Motivations and mechanistic evidence}}
+\fancyhead[R]{\footnotesize\textcolor{muted}{Working discussion draft  |  December 2026}}
+\fancyfoot[C]{\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.25pt}
+\setlength{\headheight}{13.5pt}
+\newcommand{\pp}{\,\mathrm{pp}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\source}[1]{\par{\footnotesize\color{muted}\emph{Source:} #1}\vspace{-.2em}}
+\newcommand{\keypoint}[1]{\par\vspace{.18em}\noindent\textbf{\textcolor{ink}{Takeaway.}} #1\par}
+\newcommand{\panel}[1]{\vspace{.1em}\noindent\textbf{\textcolor{sea}{#1}}\quad}
+\newcommand{\fig}[3]{\begin{center}\vspace{-.12em}\includegraphics[width=#1\linewidth]{figures/#2}\par\vspace{-.2em}{\footnotesize\textbf{Figure.} #3}\end{center}}
+\begin{document}
+\input{sections/01_problem_and_hypotheses.tex}
+\clearpage
+\input{sections/02_reward_structure_and_learning.tex}
+\clearpage
+\input{sections/03_preservation_and_commitment.tex}
+\clearpage
+\input{sections/03b_conceptual_framework.tex}
+\clearpage
+\input{sections/04_scalar_gaussian.tex}
+\clearpage
+\input{sections/05_standardized_controls.tex}
+\clearpage
+\input{sections/06_experiment_a.tex}
+\clearpage
+\input{sections/07_experiment_b.tex}
+\clearpage
+\input{sections/07b_robustness_and_transfer.tex}
+\clearpage
+\input{sections/08_experiment_c.tex}
+\clearpage
+\input{sections/09_actor_followup.tex}
+\clearpage
+\input{sections/09b_critic_search.tex}
+\clearpage
+\input{sections/10_assessment_and_robotics.tex}
+\clearpage
+\input{sections/11_robot_evidence.tex}
+\clearpage
+\input{sections/12_claim_audit.tex}
+\end{document}

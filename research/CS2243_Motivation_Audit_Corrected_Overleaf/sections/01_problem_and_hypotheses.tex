@@ -1,0 +1,43 @@
+\begin{center}
+{\LARGE\bfseries\color{ink} Why Might Intermediate Steering Help?}\\[.24em]
+{\large Hypothesis-first motivation, discriminating tests, and independently audited evidence}\\[.34em]
+{\small CS2243 Project \quad $\vert$ \quad Group-discussion research draft \quad $\vert$ \quad 8 December 2026}
+\end{center}
+\vspace{-.4em}\hrule\vspace{.62em}
+
+\section*{1. The research question comes before the toy experiments}
+A frozen diffusion robot policy generates an action chunk by progressively denoising a latent. A new reward, goal, collision constraint, or preference may require changing the sampled behavior without retraining the base model. Latent-space RL (DSRL) can steer the \emph{initial} noise while keeping the denoiser fixed\footnote{Wagenmaker et al., \emph{Steering Your Diffusion Policy with Latent Space Reinforcement Learning}, CoRL / PMLR 305, 2025. Bibliographic entry in \texttt{references.bib}.}. But initial noise is only one possible intervention point: \emph{why not intervene once, later in the reverse process?}
+
+The intuitive argument is appealing but not automatic. A partly denoised trajectory may have more useful task structure, yet less freedom to change its strategic route. Moreover, a controller may fail to learn a useful edit even when that edit exists. We therefore begin with \textbf{four families of motivating hypotheses, presented before the toy outcomes}. This is an explanatory ordering, not a claim that every hypothesis was preregistered before pilot or robot evidence.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.22in}X p{1.70in}@{}}\toprule
+Intuitive hypothesis & Why an intermediate step might help & What would count as evidence \\ \midrule
+H1a. Task geometry & Partial denoising may expose more predictable, task-aligned effects of bounded commands. & Task-margin alignment and finite feasible edits, not just a bigger Jacobian \\
+H1b. Prefix features & A denoised prefix might simplify reward-only control. & Joint actor/command-critic feature switch at fixed $k$; actor-only effect not isolated \\
+H2. Learning speed & Moving the actuator might simplify reward-only optimization. & Faster learning with matched budgets and a separate oracle ceiling \\
+H3. Retain partial action & Later replacement could retain a good component while repairing another. & Identity-specific rescue, tested separately from population reachability \\
+H4. Reversal deadline & Strategic and precision edits may lose feasibility at different stages. & Bounded, task-specific reversal authority versus time \\
+\bottomrule
+\end{tabularx}\end{center}
+
+\subsection*{A concrete robot-level picture}
+An action chunk may choose an obstacle side, preserve a smooth collision-free motion, and precisely reach a grasp or insertion pose. An early command may reorganize the whole proposal; an intermediate edit might redirect just one requirement; a late command may preserve much of the output but be unable to reverse a route. This suggests a \emph{possible} time-dependent tradeoff, not a universal ``sweet spot.''
+
+\begin{center}
+\begin{tikzpicture}[>=Latex, scale=.85]
+ \node[draw,rounded corners,fill=gray!9,minimum width=2.02cm,minimum height=.57cm,font=\small] (a) at (-3.35,0) {Initial noise};
+ \node[draw,rounded corners,fill=sea!9,minimum width=2.34cm,minimum height=.57cm,font=\small] (b) at (0,0) {Partial trajectory};
+ \node[draw,rounded corners,fill=gray!9,minimum width=2.02cm,minimum height=.57cm,font=\small] (c) at (3.42,0) {Near-final action};
+ \draw[->,very thick,muted] (a)--(b); \draw[->,very thick,muted] (b)--(c);
+ \node[font=\scriptsize,align=center] at (-3.35,-.68) {broad edits; may discard\\useful proposal};
+ \node[font=\scriptsize,align=center] at (0,-.68) {structured edits;\\possibly still reversible};
+ \node[font=\scriptsize,align=center] at (3.42,-.68) {precision edits; some\\routes may be unreachable};
+ \node[font=\scriptsize,muted] at (0,-1.25) {Conceptual hypotheses; none of these stage advantages is assumed in the analysis.};
+\end{tikzpicture}
+\end{center}
+
+\subsection*{Why this matters for the robotic evidence}
+One three-training-seed Transport comparison reported deterministic success $0.8317$ at initial replacement, $0.8961/0.9106$ at fixed steps 3/5, and $0.9083$ for its adaptive selector (9M environment steps, last-three evaluations). The adaptive mean did not exceed the best fixed-step mean; this is descriptive over three training seeds, not an equivalence test. Other tasks complicate the story: Exp.~15 reports inconsistent $\pi_{0.5}$ transfer, while late guidance or candidate selection sometimes worked when bounded noise replacement struggled. The original episode records were not available to independently reconstruct every reported result. The protocols are different and cannot be pooled. These observations motivate measuring timing, \emph{not} assuming that all forms of steering should favor the same stage.
+
+\keypoint{The motivating distinction is whether an edit makes success \emph{attainable}, or makes a successful command \emph{easier to select}. The experiments need to measure these separately.}

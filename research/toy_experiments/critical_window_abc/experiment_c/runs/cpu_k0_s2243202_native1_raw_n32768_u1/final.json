@@ -1,0 +1,78 @@
+{
+  "k": 0,
+  "seed": 2243202,
+  "device": "cpu",
+  "arm": "native",
+  "bound": 1.0,
+  "mode": "raw",
+  "horizon": 32768,
+  "ratio": 1,
+  "warm": 1024,
+  "dtype": "float32",
+  "threads": 1,
+  "setup_sec": 0.025268999859690666,
+  "training_sec": 232.097453299677,
+  "evaluation_sec": 0.6166965994052589,
+  "wall_sec": 232.834400099935,
+  "torch": "2.12.1+cu130",
+  "cuda": "13.0",
+  "rows": 33,
+  "peak_allocated_bytes": null,
+  "untouched": {
+    "J": 0.5,
+    "base": 0.0390625,
+    "saturation": 0.0,
+    "rms_vertex": 0.5162343978881836,
+    "rms_route": 1.148755431175232,
+    "rms_endpoint": 0.24622786045074463,
+    "by_task": [
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0
+    ]
+  },
+  "held_out": {
+    "0.035": {
+      "J": 0.0,
+      "base": 0.016326904296875,
+      "saturation": 0.0,
+      "rms_vertex": 0.4658395051956177,
+      "rms_route": 1.0339292287826538,
+      "rms_endpoint": 0.238509401679039,
+      "by_task": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "0.075": {
+      "J": 0.0,
+      "base": 0.0345458984375,
+      "saturation": 0.0,
+      "rms_vertex": 0.4755094051361084,
+      "rms_route": 1.054967999458313,
+      "rms_endpoint": 0.2444286197423935,
+      "by_task": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "final_reward_queries": 196608
+}

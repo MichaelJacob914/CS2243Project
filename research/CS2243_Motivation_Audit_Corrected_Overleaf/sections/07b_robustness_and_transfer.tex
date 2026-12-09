@@ -1,0 +1,29 @@
+\section*{8. Robustness challenge: the same intermediate step can lose}
+The nominal Experiment B advantage is an exact \emph{population} oracle under a specific task mixture and absolute replacement. It is not an invariant property of $k=6$. A confirmatory evaluation transferred the \emph{same} selected step to a held-out, simultaneously changed task: a wider/taller obstacle, narrower landing aperture and different goal magnitudes.
+
+\begin{center}
+\includegraphics[width=.93\linewidth]{figures/oracle_sign_reversal.pdf}
+\end{center}
+\vspace{-.48em}
+{\footnotesize\color{muted}\textbf{Figure.} Paired 32,768-context held-out feasibility estimates under native replacement, not trained-actor success. Error bars in the lower panel reflect the archived paired 95\% intervals for the \emph{differences}, not across-task standard errors. The changed scenario modifies several factors together.}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{1.76in}p{.96in}p{.97in}X@{}}\toprule
+Task and estimator & Step 0 oracle & Step 6 oracle & Step-6 minus step-0 \\ \midrule
+Nominal, exact population & 50.00\% & 59.805\% & $+9.805\pp$ \\
+Nominal, held-out bank & 50.00\% & 59.860\% & $+9.860\pp$; paired interval $[+9.543,+10.177]\pp$ \\
+Altered task, held-out bank & 50.00\% & 34.070\% & $-15.930\pp$; paired interval $[-16.304,-15.557]\pp$ \\
+Altered task, analytic population & 50.00\% & 34.241\% & $-15.759\pp$ (independent factorial analytical summary) \\
+\bottomrule\end{tabularx}
+\end{center}
+
+\subsection*{Why the sign reversal is informative---and what it cannot identify}
+The altered scenario uses obstacle parameters $(d,b)=(.375,.40)$ instead of $(.25,.35)$, goal magnitudes $(.20,.35)$ instead of $(.10,.30)$, and landing tolerance $.035$ instead of $.05$. The step-6 candidate was chosen for the nominal distribution, \emph{not} optimized separately for the altered task. This is a transfer/robustness counterexample to any universal intermediate-stage claim; it cannot determine which changed task parameter caused the reversal. The finite-bank comparison and smooth-population summary use different estimators and should not be equated exactly.
+
+\subsection*{Control-budget and endpoint-preservation checks}
+The primary $w\in[-1,1]^2$ replaces an implied noise variable around a time-dependent clean-estimate center. By contrast, the physical-input displacement experiments use $v\in[-H,H]^2$ \emph{around the unsteered current input}. Their best tested improvements over initial steering are only $+.142\pp$ ($H=.25$) and $+.334\pp$ ($H=.50$) on the nominal task. Because \emph{both center and radius} change, these comparisons diagnose actuator dependence rather than a strength-only correction. No feasible equal-output-RMS match away from $k=0$ was found in the tested bounded family.
+
+Likewise, keeping the \emph{distribution} of endpoint centers is enough to maintain aggregate success after permutation, although keeping the exact pairing helps selected already-precise trajectories. These facts favor \emph{task- and actuator-conditional reachability} over a blanket claim that an intermediate latent preserves a uniquely valuable individual plan.
+
+\keypoint{The mechanism is scientifically useful precisely because its nominal gain can disappear or reverse under controlled changes. The question is when bounded intermediate edits create \emph{usable} task reachability---not which timestep is best everywhere.}
+\source{Experiment B \texttt{contrasts.csv} (held-out paired differences) and follow-up F \texttt{cells.csv} (separate population summary); original Experiment B \texttt{curves.csv}, \texttt{rms.csv}.}

@@ -1,0 +1,27 @@
+{
+  "seed": 2243201,
+  "cell": "enriched",
+  "training_labels": 32768,
+  "updates": 31744,
+  "actor_proposals": 31744,
+  "corner_proposals": 0,
+  "distill_proposals": 8126464,
+  "final_reward_calls": 131072,
+  "seconds": 251.05707770003937,
+  "final": {
+    "original": {
+      "J": 0.48919677734375,
+      "easy": 0.95648193359375,
+      "hard": 0.02191162109375,
+      "saturation": 0.0,
+      "rms_vertex": 0.4193885922431946
+    },
+    "new": {
+      "J": 0.49066162109375,
+      "easy": 0.95855712890625,
+      "hard": 0.02276611328125,
+      "saturation": 0.0,
+      "rms_vertex": 0.4199572503566742
+    }
+  }
+}

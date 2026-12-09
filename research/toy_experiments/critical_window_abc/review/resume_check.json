@@ -1,0 +1,10 @@
+{
+  "device": "cpu",
+  "warm_fixture": 4,
+  "labels_fixture": 12,
+  "checkpoint_after_labels": 8,
+  "updates": 8,
+  "matching_tensor_fields": 215,
+  "replay_optimizers_networks_rng_bitwise_equal": true,
+  "untouched_evaluations_equal": true
+}

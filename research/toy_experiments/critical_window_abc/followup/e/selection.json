@@ -1,0 +1,12 @@
+{
+  "selected_k": 6,
+  "eligible": [
+    4,
+    5,
+    6
+  ],
+  "onset": 8,
+  "rule": "maximize RMS(prefix-z) among k4/5/6 with k<onset and Qsafe>=.95; earlier tie",
+  "easy_U_difference": -0.008817012424044646,
+  "comparable_easy": true
+}

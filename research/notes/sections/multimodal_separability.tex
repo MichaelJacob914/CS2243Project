@@ -1,0 +1,65 @@
+\section{Separability, ambient dimension, and more than two modes}
+\label{sec:multimodal}
+\noindent\textbf{What ``separation'' means.} In the balanced scalar \emph{standardized} mixture, $m^2=\rho$, $\tau^2=1-\rho$, so the clean density has two distinct modes only if $\rho>1/2$; at forward level $a$ its two peaks split only if $a\rho>1/2$. Neither event must coincide with maximum steering gain. For more than two components, visual multimodality has no equally universal threshold. A more stable measure is the ability to identify the generating component from $Y_a$, distinct from the actual final decision.
+
+\noindent\textbf{Unit-covariance multiway extension.} Construct $M$ equally likely Gaussian components on a regular simplex in $d=M-1$ active dimensions:
+\begin{equation}\label{eq:multi_model}
+X=c_B+\eta,\quad \eta\sim\mathcal N(0,(1-\rho)I_d),\quad
+\frac1M\sum_{j=0}^{M-1}c_j=0,\quad
+\frac1M\sum_j c_jc_j^\top=\rho I_d,\quad \operatorname{Cov}(X)=I_d.
+\end{equation}
+All distinct pairs satisfy $\|c_i-c_j\|^2=2M\rho$. Under the same forward schedule, $Y_a\mid B=j\sim\mathcal N(\sqrt a\,c_j,v_a I_d)$ with $v_a=1-a\rho$. The pairwise squared noisy Mahalanobis separation is $D_{ij}^2(a)=2Ma\rho/(1-a\rho)$. Importantly, \emph{fixing $\rho$ does not fix separation when $M$ changes}: the centers move farther apart. We therefore compare both (i) fixed $\rho=.6$ and (ii) matched \emph{clean} center separation $\|c_i-c_j\|^2=3$, achieved by $\rho=3/(2M)$. The latter does not make noisy separations identical at every $a$.
+
+The exact posterior over components is $\pi_j(y)\propto\exp[\sqrt a\,c_j^\top y/v_a]$. The forward-law Bayes accuracy for identifying $B$ has a \emph{one-dimensional} integral even in $d=M-1$ dimensions:
+\begin{equation}\label{eq:multi_bayes}
+\mathcal A_M(a)=\E_{Z\sim\mathcal N(0,1)}\!\left[\Phi\!\left(Z+\sqrt{\frac{aM\rho}{v_a}}\right)^{M-1}\right].
+\end{equation}
+We display its normalized improvement $(\mathcal A_M-1/M)/(1-1/M)$ to account for the changing $1/M$ chance baseline. This \emph{forward Bayes} statistic is not the stochastic-DDPM feature-resolution estimator from Exp.~14.
+
+\noindent\textbf{An exact forward steering reference.} Let the executed mode be the nearest simplex center, and apply one shift $h u$ toward target center $c_0$, where $u=c_0/\|c_0\|$. Define $A=\sqrt{aM\rho/v_a}$ and $H=h\sqrt{M/[(M-1)v_a]}$. Then the exact unconditional target-mode gain is
+\begin{align}\label{eq:multi_forward_gain}
+\Delta R^{\rm fwd}_{M}(a,h)
+&=\frac1M\E_Z\!\left[\Phi(Z+A+H)^{M-1}\right.\notag\\[-.2em]
+&\qquad\left. +(M-1)\Phi(Z+H-A)\Phi(Z+H)^{M-2}\right]-\frac1M.
+\end{align}
+It reduces to the scalar two-mode finite-CDF steering formula when $M=2$. For the \emph{finite} deterministic DDIM sampler we use the exact mixture score, the repository cosine schedule, and the \emph{same paired initial noise} across timesteps. A regular-simplex symmetry ensures that the unclipped DDIM suffix preserves nearest-center class: the final mode of a perturbed prefix equals the mode assigned to that perturbed input. Indeed, for any two centers $i,j$, the corresponding posterior-mean margin is a nonnegative multiple of $(c_i-c_j)^\top y$ plus $M\rho$ times a nonnegative multiple of $(\pi_i-\pi_j)$; both terms have the same sign. The DDIM update is a positive combination of $y$ and that posterior mean. Thus class ordering is preserved at every unclipped step. This makes comparisons reproducible without relying on a learned classifier or surrogate critic.
+
+\begin{table}[!htbp]\centering\small
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}lrrrrrl@{}}\toprule
+Sweep & $M$ & $d$ & $\rho$ & Sampled $k^*$ & $\Delta$ vs $k=0$ (pp) & Held-out $\Delta\pm$SD (pp) \\\midrule
+Fixed $\rho$ & 2  & 1  & .600 & 6 & .2380 & $.2380\pm.0011$\\
+Fixed $\rho$ & 4  & 3  & .600 & 3 & .1205 & $.1126\pm.0169$\\
+Fixed $\rho$ & 8  & 7  & .600 & 2 & .0656 & $.0592\pm.0041$\\
+Fixed $\rho$ &16  &15  & .600 & 1 & .0275 & $.0238\pm.0056$\\
+Matched distance & 2  & 1  & .750 & 5 & .2014 & ---\\
+Matched distance & 4  & 3  & .375 & 5 & .1801 & ---\\
+Matched distance & 8  & 7  & .1875& 5 & .1648 & $.1566\pm.0141$\\
+Matched distance &16  &15  & .09375&6 & .1450 & $.1321\pm.0069$\\
+\bottomrule\end{tabular}
+\caption{Exploratory exact-score, 20-step DDIM study with one aligned \emph{physical} input shift $h=.5$. Step choices use one 65,536-point scrambled Sobol sample; held-out values evaluate that \emph{frozen} step against step 0 using five independent 65,536-point scrambles. SD is across scrambles, \emph{not} an independent-Gaussian confidence interval. Gains are unconditional target-success improvements, and the $1/M$ unsteered baseline changes with $M$. These optima can be near ties.}\label{tab:multimodal}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.96\linewidth]{figures/multimodal_forward_vs_ddim.png}
+\caption{At the same scheduled noise levels, exact \emph{forward-law} target gains (one-dimensional quadrature) and direct \emph{finite-DDIM} target gains (means over five independent paired quasi-Monte Carlo scrambles; shading is between-scramble SD) need not have the same maximizing step. The forward and DDIM prefix distributions differ.}\label{fig:multi_threeway}
+\end{figure}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.94\linewidth]{figures/multimodal_separability.png}
+\caption{Forward-law normalized Bayes \emph{generating-label} accuracy, with vertical lines marking the sample-selected optimal $h=.2$ physical steering steps. Lines should not be interpreted as measured DDPM critical-window boundaries or robot commitment events.}\label{fig:multi_sep}
+\end{figure}
+
+\noindent\textbf{Interpretation and dimension control.} All tested simplex mixtures have $\operatorname{Cov}(X)=I_d$. For both tested physical radii, the exact forward-law optimum was the first (noisiest) scheduled level in all 12 configurations, whereas the sampled finite-DDIM optimum was later in every configuration. For both fixed noise-kick radii, step 0 was selected throughout. These are observations for the prespecified configurations, not general monotonicity theorems. In the fixed-$\rho$ sweep, more modes go together with greater pairwise separation and an earlier preferred DDIM step; under matched clean center distance the trend changes (Table~\ref{tab:multimodal}). Thus \emph{a mode-count effect cannot be inferred from the fixed-$\rho$ comparison alone}. The $M=8$ toy was also embedded into $32$ dimensions by adding $25$ independent unit-variance Gaussian background coordinates and applying a joint orthogonal rotation. The target decision and aligned-shift behavior are invariant because these extra dimensions carry no class information: this is a useful control, \emph{not evidence} that high-dimensional learned robot policies behave the same way. Direct numerical checks against the original PyTorch DDIM implementation showed no decision mismatches in 16 tested (mode count, timestep) settings (256 trajectories each), with coordinate error below $5\times10^{-14}$.
+
+\noindent\textbf{Separability also changes which quantiles are easiest to control.} In the standardized \emph{two-mode} 20-step DDIM sweep, the minimum fixed physical radius for 10\% rescue is achieved at $k=19$ for $\rho=.2$, at $k=6$ for $\rho=.6$, and at $k=4$ for $\rho=.95$. Yet the radius for 90\% rescue favors $k=19$ in all three cases. Minimizing the \emph{mean of individualized minimum costs} among the easiest 90\% instead favors $k=19,7,5$, respectively. All corresponding noise-space optima are $k=0$ in these tested cases. Thus increasing separation changes the relationship between near-boundary actions and the tail, without defining a unique optimal intervention time.
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.79\linewidth]{figures/standardized_quantile_mean_optima.png}
+\caption{For standardized two-mode mixtures, the optimal DDIM step for cumulative mean minimum \emph{physical} control is evaluated over a continuous range of rescue fractions $q$ (the selected step changes discretely). This is an individualized-cost criterion, not the one-radius rescue criterion.}\label{fig:multi_quantile}
+\end{figure}
+
+\noindent\textbf{Beyond the scalar boundary-density rule.} For a smooth prefix density $p_k$ and target Voronoi cell $C_0$ preserved by the suffix, the small-$h$ gain is a \emph{boundary-flux} integral,
+\begin{equation}\label{eq:multi_flux}
+\left.\frac{d}{dh}\Prob(Y_k+hu\in C_0)\right|_{h=0^+}
+=-\int_{\partial C_0}p_k(y)\,u^\top n_{\rm out}(y)\,dS(y).
+\end{equation}
+This reduces to $p_k(0)$ for a scalar half-line and positive unit direction. For finite controls, the full reachable region matters. These toy runs are \emph{one-shot nearest-center decisions with exact scores and a deliberately aligned steering direction}; they do not establish high-dimensional critical-window localization, learned-controller performance, or closed-loop robot success. All per-step curves, noise-budget comparisons, formulas, and reproductions are in \texttt{data/multimodal\_*.csv} and \texttt{analysis\_scripts/multimodal\_*.py}.

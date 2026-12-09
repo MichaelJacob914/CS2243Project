@@ -1,0 +1,45 @@
+\section*{2. Latent geometry, input features and learning: distinct intuitions}
+\subsection*{H1a. Does a later intervention have better task-margin geometry?}
+Write the final action chunk after one intervention at reverse step $k$ as
+\begin{equation}
+A_k(s,z,w)=F_k\!\left(\mathcal I_k(u_k(s,z),w)\right),
+\label{eq:steer}
+\end{equation}
+where $s$ is the observation, $z$ is initial noise, $u_k$ the unsteered step input, $\mathcal I_k$ the intervention adapter, and $F_k$ the deterministic suffix. Intuitively, changing initial noise may simultaneously alter route, contact geometry and landing. At a partly denoised stage the same command might influence a more recognizable aspect of the action.
+
+For a \emph{smooth diagnostic margin} $g(A)$, not the discontinuous binary success indicator, the local effect of a command direction $v$ is
+\begin{equation}
+D_k(s,z,w;v)=\nabla_A g(A_k)^\top J_{F_k}\!\left(\mathcal I_k(u_k,w)\right) J_{w}\mathcal I_k(u_k,w)\,v.
+\label{eq:alignment}
+\end{equation}
+A large Jacobian norm alone is insufficient: the direction must align with the task-relevant margin, respect the command set, and preserve other task requirements. Finite commands can also cross nonlinear decision boundaries, where first-order sensitivity is misleading. We should measure \emph{reward-aligned response}, feasible success regions and critic ranking, not label a latent ``reward aligned'' because its output responds strongly to perturbation.
+
+\subsection*{H1b. Could a prefix be a better observation for the same actuator?}
+At a \emph{fixed} intervention step and command map, one may compare the original seed $z$ against the deterministic denoised prefix $u_j(s,z)$ as controller information. In the \emph{implemented} follow-up, this replacement was applied to \textbf{both the actor and its learned command critic $Q_W$}, affecting collection, distillation and optimization; the clean-action critic retained its own inputs. It therefore measures a \emph{joint actor--command-critic representation} change, not an actor-only feature effect. A prefix adds no information \emph{conditional on} $(s,z)$ if appended, but replacing $z$ can lose information. Both implemented feature vectors have seven coordinates; their small numerical difference also limits this test's representational contrast.
+
+\subsection*{H2. Could changing the intervention point improve reward-only learning?}
+Even if a feasible action exists at early and intermediate steps, a reward-only learner may need different numbers of samples to discover it. We distinguish the known-model ceiling $U_k$ from the reward-only trained success $J_k(n)$ after $n$ labeled chunks:
+\begin{equation}
+U_k=\E_{s,z}\max_{w\in\mathcal W_k}R(s,A_k(s,z,w)),\qquad
+J_k(n)=\E_{s,z}R(s,A_k(s,z,w_{\theta_k(n)})).
+\label{eq:oracle}
+\end{equation}
+The observation of $J_k(n)>J_0(n)$ is ambiguous unless we separate differences in ceiling and learning:
+\begin{equation}
+J_k(n)-J_0(n)=(U_k-U_0)+\big[(U_0-J_0(n))-(U_k-J_k(n))\big].
+\label{eq:decomp}
+\end{equation}
+The second term is the difference in \emph{learned shortfall}, which can reflect exploration, actor representation, critic error, or optimizer behavior. It is not automatically a pure sample-complexity or gradient-conditioning effect.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{1.30in}X X@{}}\toprule
+Proposed mechanism & Expected signature & Counterexample / alternative \\ \midrule
+More task-specific coordinates & Reward-relevant directional derivative more consistent within a task & Same signal may be present at initial noise; large derivatives can amplify irrelevant variation \\
+Better observed features (H1b) & At fixed $k$, compare joint actor/$Q_W$ input mappings & An actor-only effect is not identified; transformed features may be nearly linear \\
+Easier exploration & More feasible successes per command sample; more positive replay & Smaller feasible volume may make intermediate learning \emph{harder} \\
+Better critic-to-actor optimization & Critic ranks feasible commands and actor reliably concentrates on them & Entropy objective or saturation can prevent selecting a high-value command \\
+\bottomrule\end{tabularx}\end{center}
+
+\textbf{Test standard.} An actor-specific H1b test would hold the command critic and replay fixed or cross actor and critic features in a controlled factorial; \emph{our completed switch did not do this}. A clean H2 test changes actuation time at matched reward-query and training budgets and reports attainable success separately; matched labels do not guarantee matched total inference cost. Step 0 versus step 2 provides a near-ceiling-matched timing pair; step 6 provides a more differentiated prefix but a different ceiling. Neither comparison by itself isolates a universal sample-complexity mechanism.
+
+\keypoint{An intermediate step could improve controllability without improving learnability, or improve learnability without a higher ceiling. Both need independent measurements.}

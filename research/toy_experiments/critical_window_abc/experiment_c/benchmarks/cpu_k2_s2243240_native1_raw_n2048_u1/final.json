@@ -1,0 +1,21 @@
+{
+  "k": 2,
+  "seed": 2243240,
+  "device": "cpu",
+  "arm": "native",
+  "bound": 1.0,
+  "mode": "raw",
+  "horizon": 2048,
+  "ratio": 1,
+  "warm": 1024,
+  "dtype": "float32",
+  "threads": 1,
+  "setup_sec": 0.02119429991580546,
+  "training_sec": 5.625077699776739,
+  "evaluation_sec": 0.04893620009534061,
+  "wall_sec": 5.697479099966586,
+  "torch": "2.12.1+cu130",
+  "cuda": "13.0",
+  "rows": 3,
+  "peak_allocated_bytes": null
+}

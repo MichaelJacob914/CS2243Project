@@ -1,0 +1,28 @@
+\section*{13. Robotics: direct observations versus toy-consistent interpretations}
+Robotic experiments use different policies, tasks, interventions, selection scores and evaluation protocols. The comparisons below are \emph{within their own reports}; entries must not be pooled as a shared benchmark or used to infer a common robot oracle.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.35in}p{2.60in}X@{}}\toprule
+Source & Directly observed result & What it does and does not imply \\ \midrule
+Transport fixed-step DSRL (curves cited in Exp.~15) & Deterministic final success: $k0=.8317$, $k3=.8961$, $k5=.9106$, adaptive $.9083$; three training seeds, 9M steps, last-three evaluations. & A task-specific intermediate advantage. Adaptive choice did not improve on the best fixed step. Not an oracle or mechanism identification. \\
+Avoid and $\pi_{0.5}$ (Exp.~15/25) & \emph{Reported}: one Avoid comparison favored earlier/window learning (12k versus 28k labels to its chosen threshold); $\pi_{0.5}$ ordering changed with task/seed. Exp.~25 instead used stochastic 100-episode evaluation at 8k steps. & No general learnability ordering; neither study establishes representation H1b. \\
+Critic search over time (Exp.~13) & At \emph{640 candidate scores in each search arm}, $(k,w)$ search attained $.8783$ vs $.8733$ for all proposals at $k=0$; per-seed differences $+5,-3,-0.5\pp$. Pooled paired episode discordance 47 vs 44 gives McNemar $p=.834$. One-shot policy mean $\approx.825$. & Explicit candidate selection can help, but evidence for adding \emph{time} to this search is weak. A nonsignificant result is not equivalence; seed-level uncertainty remains. \\
+Transport window measurements (Exp.~14) & Cluster-label regeneration window narrower than Gaussian null at 44/77 ($\approx57\%$) \emph{clustered states}, including 19 censored states in the denominator; phase midpoints differ by feature. & State/feature-specific resolution, not safe route reversal and not 57\% task success. Cannot import the toy window threshold. \\
+Learned-value Transport selection (Exp.~28) & At $N=32$, $\beta=0$: gains over a base-candidate comparator $+.010,+.075,+.145,+.185,+.170$ at $k=0,5,8,11,16$; 200 paired episodes per tested cell, paired SE approximately $.037$--$.040$. This is a partial step grid. & Selection score, count, gating and step matter. A base action is included; learned scoring is always active while geometric scoring can be phase-gated, so this is not a score-only isolation or actor learnability test. \\
+\bottomrule\end{tabularx}
+\end{center}
+
+\subsection*{Mechanistic connections with evidence grades}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{1.44in}p{1.50in}X@{}}\toprule
+Mechanism & Grade & Why \\ \midrule
+Intermediate task benefit & \textbf{Observed in some robots} & Transport fixed-step DSRL; not universal on $\pi_{0.5}$ or across actuators. \\
+Bounded late edit loses authority & \textbf{Measured in toy} & Robot regeneration window is a different event; late gradient guidance can work. \\
+Better latent reward geometry & \textbf{Unresolved in robots} & Success/gain with value selection is not a direct direction-to-margin measurement. \\
+Feasible commands but actor cannot choose & \textbf{Established in toy only} & Robot critic search shows value of candidate selection, not a robot-level reachable-set oracle or the same actor-objective failure. \\
+\bottomrule\end{tabularx}
+\end{center}
+
+\textbf{Evidence boundary.} Transport rates are recalculated from archived seed curves; Exp.~13/14 counts and Exp.~28 CSV summaries are checked against stored aggregates, but not all original paired episode records were available. Avoid/$\pi_{0.5}$ comparisons are report-level observations. The pooled episode test in Exp.~13 is not an independent retraining-seed test.\par
+\keypoint{The strongest robot result supports \emph{measuring timing}; the strongest toy result explains why timing comparisons should separate candidate availability from selection ability. Neither identifies a universal critical step.}
+\source{Project reports Exp.~13, 14, 15, 25, 28; exact source paths, denominators and comparison cautions in \texttt{EVIDENCE\_MAP.md}.}

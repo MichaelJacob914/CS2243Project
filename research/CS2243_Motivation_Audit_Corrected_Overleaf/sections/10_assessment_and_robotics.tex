@@ -1,0 +1,24 @@
+\section*{12. Hypothesis verdicts after the controlled toys}
+The toy results are mechanistic tests of specific intervention families, not universal statements about diffusion policies. This table distinguishes observation, interpretation and generalization explicitly.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.12in}p{1.03in}X@{}}\toprule
+Pre-experiment motivation & Assessment & What the experiments actually support \\ \midrule
+H1a. Reward-aligned local geometry & Unit-dependent only & Archived median ratio $2.176\to2.026$ using $.35/.10$ margin units; independent smooth-population equal-unit calculation reverses the ordering ($1.601\to1.712$). Both absolute margin responses shrink; axes orthogonal by design.\\
+H1b. Better prefix features & Actor-only untested & Joint actor/$Q_W$ prefix switch at $k=6$: final +.007 pp, paired interval $[-.124,+.139]$; tiny exploratory full-curve AUC +.010 pp. Not an isolated actor-input comparison or equivalence.\\
+H2. Faster reward-only learning through timing & Not demonstrated generally & Paired $k=0,2$ area +.24 pp with 95\% interval crossing zero; both finish at 50\%. At $k=6$, greater ceiling does not yield greater learned success.\\
+H3. Preserve partially correct trajectories & Conditional, actuator-specific & Retained endpoint center expands nominal hard-goal reachability; permutation preserves population bank success but harms particular path rescue. Step-6 oracle benefit reverses on a held-out altered task; input-box and native actuators also differ in center.\\
+H4. Loss of bounded late-stage authority & Supported operationally & Maximum safe route reversal falls from 100\% to 17.82\% by step 11 and 0\% by step 14, but Gaussian controls also exhibit a window. This is not a universal semantic commitment time.\\
+Intermediate optimum for all policies & Not supported & Budget, sampler discretization, task strata, actuator and selector determine different winners.\\
+\bottomrule\end{tabularx}
+\end{center}
+
+\subsection*{H1a: the apparent conditioning advantage changes with units}
+The archived finite-FP32 diagnostic samples 16,384 \emph{uniform native commands per step}, differentiating route clearance and \emph{two opposing} landing constraints. With route/endpoint margin units $.35/.10$, median pointwise singular-value ratio is $2.176\to2.026$ ($k=0\to6$), while route and individual landing-row norms decrease from $1.533\to1.446$ and $2.358\to2.072$. Because the opposite landing rows describe one coordinate twice, its Jacobian column receives a $\sqrt2$ weight. In a separate \emph{smooth-population quadrature} on the same native actuator and task but with equal physical margin units, the ratio instead \emph{increases} $1.601\to1.712$. These are different numerical estimators, not a paired FP32 replay under new units. No invariant geometry improvement, new semantic axis or binary-reward alignment follows.
+
+\subsection*{What the hard-target selection experiment establishes}
+Step-6 task reachability is genuinely higher under the nominal native actuator, but the original one-shot actor fails to realize it. A fixed candidate bank lets \emph{either} learned critic recover essentially all \emph{bank-available} hard successes (20.61\% on the fixed-grid sample), while a terminal actor optimized without the entropy bonus on frozen critics achieves 19.63\% hard success. These are different interventions: \emph{search} spends 290 candidate scores per decision; \emph{post-hoc continuation} spends additional updates, no new \emph{training} reward labels, and does not test an online entropy schedule.
+
+\textbf{No robot causal conclusion follows.} Transport's positive fixed-step result is a motivation for measurement, not independent evidence that the toy's endpoint-center geometry or entropy mechanism operates in robotics. The next page compares the robot data without conflating scores, tasks and evaluation budgets.
+
+\keypoint{Controllability, reward reachability and learned selection are distinguishable; none implies the next.}
+\source{A/B/C \texttt{REPORT.md}; D/E/F \texttt{followup/REPORT.md}; archived \texttt{mechanism\_diagnostics.csv}, \texttt{critic\_search.py} and paired H1b contrasts.}

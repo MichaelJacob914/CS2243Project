@@ -1,0 +1,23 @@
+\section*{7. Experiment B: preservation versus reachability}
+The route-and-landing toy permits \emph{exact} calculation of whether both constraints can be satisfied with one bounded replacement. The resulting oracle is a per-prefix feasibility test, not a learned policy or an optimistic best-of-many sampled commands.
+
+\fig{.94}{oracle.png}{Left: task-goal strata; center: nominal oracle success under native replacement versus kick and matched physical bounds; right: endpoint-preservation and reachability counterfactuals.}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrl@{}}\toprule
+Comparison & Initial $k=0$ & Interior $k=6$ & Interpretation \\ \midrule
+Nominal oracle joint success & 50.00\% & 59.81\% & Native absolute replacement, W=1 \\
+Easy-target oracle success & 100\% & 99.12\% & Early ceiling, slight late loss \\
+Hard-target oracle success & 0\% & 20.49\% & Partial endpoint reach expands feasibility \\
+\bottomrule
+\end{tabular}\end{center}
+
+\textbf{Why does the initial controller fail on hard goals?} At the start, the largest attainable landing height for $W=1$ and 20 DDIM steps is $.23585$. The $g=.30$ aperture starts at $.25$; on this finite grid, $g=.30$ lies near a boundary. No amount of controller learning can make an initial replacement reach that set at the reported settings. An intermediate replacement retains a nonzero endpoint center from the base trajectory and can sometimes reach the goal while still correcting the route.
+
+\textbf{Important causal qualification.} Zeroing the retained endpoint center removes much of the hard-goal advantage, but permuting that center across paths leaves the \emph{population oracle ceiling} essentially unchanged under the tested task distribution. Identity-specific retention of the \emph{same} good landing is not needed for the aggregate gain: it is primarily expanded endpoint reach. Goals $g=.29/.30$ have boundary and DDIM-refinement sensitivities; strictly out-of-range $g=.31/.35$ remain unreachable initially in the clean-time reference. With coordinatewise \emph{input-displacement boxes centered on the unsteered input}, best-over-initial gains are only +$.14\pp$ and +$.33\pp$ for radii $H=.25,.50$. Both the \emph{center and radius} differ from native absolute replacement; this is not a strength-only causal ablation. The tested bounded family did not yield feasible equal-output-RMS matching away from step 0.
+
+\textbf{Retained information does not imply identity-specific benefit.} In the $k=6$ counterfactual, permuting endpoint centers yielded 19,609/32,768 (59.84\%) bank successes versus 19,615/32,768 (59.86\%) intact. These are held-out finite-bank estimates, not exact population identities. It reduced rescue of \emph{840 hard-target paths that initially landed correctly but failed requested safe clearance} from 98.57\% to 19.88\%; only 658/840 had the opposite route sign. These are two different populations and causal questions. Most hard-target successes instead came from initially \emph{imprecise} paths. Recenter the frozen endpoint prior at its requested goal and step 0 becomes perfect in this stylized task---the native interior gain depends on redirecting an unaware prior.
+
+\textbf{What does A predict?} Once safe-route reversal becomes infeasible, success of tasks requiring a route change is upper-bounded. But a full task can still benefit from a late endpoint refinement when the existing route is already correct. A's authority window therefore need not coincide with B's task-reward optimum.
+\keypoint{The $+9.81\pp$ nominal population advantage is actuator- and task-conditional. The next page shows an independently audited held-out task in which the very same step-6 choice loses to initialization.}
+\source{Unified A/B/C report, Experiment B; exact interval oracle, goal-stratum analyses, matched physical boxes and held-out suffix execution.}

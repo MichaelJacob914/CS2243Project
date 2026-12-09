@@ -1,0 +1,20 @@
+\section*{5. Standardization, difficulty, and misleading timing proxies}
+\subsection*{Unit variance exposes sampler-induced optima}
+For $m^2+\tau^2=1$ (write $p=m^2$), the exact forward-law mixture has unit variance at all noise levels. Its boundary density satisfies
+\begin{equation}
+p_a(0)=\frac{\exp[-ap/(2(1-ap))]}{\sqrt{2\pi(1-ap)}},\qquad
+\frac{d}{da}\log p_a(0)=-\frac{a p^2}{2(1-ap)^2}\le0.
+\label{eq:standard}
+\end{equation}
+Thus \emph{infinitesimal forward-law physical steering} favors the noisiest endpoint (or ties for $p=0$). Finite DDIM still exhibits intermediate physical-control optima. With $h=.02$ and 20 DDIM steps, the winner moves from $k=11$ at $m^2=.30$ to $k=5$ at $m^2=.80$, but the advantage over step 0 is only $.0187\pp$ and $.0083\pp$, respectively. Even the Gaussian null ($m=0$) favors a late finite-DDIM physical shift.
+\fig{.70}{step_convergence_fixed_start.png}{With the initial and final noise levels fixed, the best physical-control advantage over the first step shrinks as DDIM resolution increases. At $m^2=.30$, it falls from $.1047\pp$ (8 steps) to $.0018\pp$ (96).}
+
+\subsection*{Action difficulty changes the preferred step}
+In the monotone scalar sampler with prefix $T_k$, the radius rescuing the easiest fraction $q$ of negative seeds is $h_k(q)=T_k[\Phi^{-1}((1+q)/2)]$. The \emph{mean individualized} cost over those seeds instead averages $T_k$ within that quantile. These are distinct objectives:
+For example, in the standardized $m^2=.80$ mixture, the best physical step for the easiest 10\% of negative paths is $k=5$, whereas the single radius sufficient for 90\% favors $k=19$; minimizing average individualized cost over that easiest 90\% favors $k=6$. At $m=0$, all three optima occur at $k=19$. Full quantile tables are retained as an optional appendix.
+At high separability, an intervention that switches \emph{near-boundary} examples need not be the one that rescues hard examples, and minimizing a common radius need not minimize average per-action cost. Mode count alone is also confounded by inter-center separation in the 2--16-mode simplex studies.
+
+\subsection*{Timing proxies must match the intervention}
+On 24 related small-budget settings, a \emph{finite-DDPM sign-regeneration midpoint} picked only 2/24 exact finite-DDIM optima, versus 24/24 for a finite-DDIM local Jacobian or calibrated prefix density. The separately evaluated forward-law midpoint also achieved 2/24 on this benchmark, but is a different statistic. The empirical density replicated 24/24 at 4,096 calibration draws across 20 seeds; with 256 draws it averaged 87.08\% exact-step accuracy but only $.0031\pp$ regret. For large physical radius $h=1$ \emph{without a unit noise-coordinate cap}, the local proxy lost $1.874/2.666\pp$ on the 20/8-step grids despite accurate density estimation; imposing the tested cap eliminates these particular stress losses. These local predictors do not yield a finite-control guarantee, and 24 related settings do not constitute 24 independent replications.
+\keypoint{Separability, local sensitivity, task difficulty, sampler resolution and intervention radius affect timing differently. No one of them supplies a controller-independent ``critical step.''}
+\source{Unit-variance sweep, fixed-endpoint DDIM refinements, quantile control tables, density-calibration robustness, and simplex controls. Additional technical tables/plots are preserved in \texttt{optional/}.}

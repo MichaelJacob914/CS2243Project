@@ -1,0 +1,26 @@
+{
+  "path_condition_checks": 4358144,
+  "bit_mismatches": 0,
+  "hard_goal_step6": {
+    "native": {
+      "success_on_wrong_good": 0.9817629179331308,
+      "success_on_wrong_bad": 0.13922896587653036,
+      "share_of_all_hard_successes_on_imprecise": 0.6388228299643282
+    },
+    "zero": {
+      "success_on_wrong_good": 0.0,
+      "success_on_wrong_bad": 0.0,
+      "share_of_all_hard_successes_on_imprecise": null
+    },
+    "permute": {
+      "success_on_wrong_good": 0.196048632218845,
+      "success_on_wrong_bad": 0.20461057567074759,
+      "share_of_all_hard_successes_on_imprecise": 0.9306341172968146
+    },
+    "goal_prior": {
+      "success_on_wrong_good": 0.9806094182825484,
+      "success_on_wrong_bad": 0.985780615206036,
+      "share_of_all_hard_successes_on_imprecise": 0.8291917825070735
+    }
+  }
+}

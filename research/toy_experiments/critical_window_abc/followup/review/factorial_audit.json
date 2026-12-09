@@ -1,0 +1,9 @@
+{
+  "task_cells": 3840,
+  "actor_paths": 15728640,
+  "maximum_task_rate_error": 0,
+  "max_rescore_error": 0,
+  "max_oracle_error": 2.808864252301646e-13,
+  "paired_effects": 32,
+  "max_paired_error": 0
+}

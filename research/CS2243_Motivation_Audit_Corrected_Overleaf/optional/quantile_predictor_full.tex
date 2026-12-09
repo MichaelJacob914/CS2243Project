@@ -1,0 +1,40 @@
+% PAGE 5
+
+\section*{6. Separation, action difficulty, and predicting a useful step}
+A task distribution has both easy-to-switch and hard-to-switch actions. In the scalar monotone sampler, the minimum input displacement required to rescue a negative base can be computed from its prefix. For the easiest fraction $q$ of negative seeds, two different questions lead to different optimal steps:
+\begin{equation}
+\underbrace{h_k(q)=T_k\!\left[\Phi^{-1}\!\left(\frac{1+q}{2}\right)\right]}_{\text{one common radius rescues $q$ fraction}},\qquad
+\underbrace{\bar h_k(q)=\frac{2}{q}\int_0^{\Phi^{-1}((1+q)/2)}T_k(z)\phi(z)\,dz}_{\text{mean individualized minimum control}}.
+\label{eq:quant}
+\end{equation}
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Standardized $m^2$ & Best radius step, 10\% & Best radius step, 90\% & Best mean step, easiest 90\% \\ \midrule
+0 (Gaussian) & 19 & 19 & 19 \\
+.30 & 11 & 19 & 19 \\
+.40 & 8 & 19 & 10 \\
+.60 & 6 & 19 & 7 \\
+.80 & 5 & 19 & 6 \\
+.95 & 4 & 19 & 5 \\
+\bottomrule
+\end{tabular}\end{center}
+
+
+\subsection*{Is a critical-window midpoint predictive?}
+On 24 small-budget cases (two schedules; primary/held-out mixtures and Gaussian controls; physical/noise commands), the frozen DDPM sign-window midpoint selected only \textbf{2/24} exact winners (mean exact regret $.558\pp$), while the onset proxy found 0/24 ($.305\pp$). The finite-DDIM local Jacobian and a calibrated empirical prefix density each selected 24/24 on the original calibration. With 20 new seeds, the empirical density predictor remained perfect at 4,096 trajectories but fell to 87.08\% mean exact-step accuracy at 256; mean regret there was still just $.00311\pp$.
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}\toprule
+Small-budget timing predictor & Exact winners & Mean reward regret \\ \midrule
+DDPM sign-window midpoint & 2/24 & .558 pp \\
+Frozen rule from robotic Exp.~15 & 2/24 & .458 pp \\
+Model-based forward route resolution & 12/16 & .0076 pp \\
+Empirical DDIM prefix density (original seed) & 24/24 & 0 \\
+Analytical local finite-DDIM Jacobian & 24/24 & 0 \\
+\bottomrule
+\end{tabular}\end{center}
+\fig{.78}{density_robustness.png}{With 20 independent calibration seeds, 4,096 prefix trajectories gave 100\% exact-step accuracy for the tested small budgets. Lower sample counts changed shallow rankings with very small average regret.}
+
+\textbf{Local is not finite.} At a large physical radius $h=1$, the boundary-density rule failed on both primary DDIM grids for all 20 seeds even with 4,096 calibration samples, costing $1.874\pp$ and $2.666\pp$. More calibration cannot correct a local approximation used outside its regime. On simplex mixtures of 2--16 modes (up to 15 active dimensions), apparent earlier optimal steps also depended on pairwise mode distance; changing mode count without controlling separation was confounded.
+\keypoint{Critical-window observables, boundary density, reachable action fraction, and final task success measure different things. Mode count alone is insufficient.}
+\source{Quantile sweep, timing predictors, 20-seed density calibration and simplex controls.}

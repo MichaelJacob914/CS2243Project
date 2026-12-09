@@ -1,0 +1,19 @@
+\section*{9. Experiment C: does intermediate steering learn faster?}
+Even if the sampler can reach a rewarding action, reward-only RL must learn a command that finds it. We train an independent fixed-step DSRL-style terminal actor and critics (binary reward only) at prespecified steps 0, 2, 6, 11, with five training seeds and 32,768 labeled chunks per seed. Actor/critic architecture, task distribution and \emph{labeled-chunk} budgets are matched; this is not a guarantee of equal decoding cost across timesteps. The fits used a 1,024-label warm-up followed by 31,744 online updates; curve and final evaluation banks differ. Step 2 is the preselected near-ceiling comparison to initial noise; step 6 is more structurally developed but also has more oracle headroom.
+
+\begin{center}\small
+\begin{tabular}{@{}rrrrr@{}}\toprule
+Step & Oracle $U_k$ & Learned $J_k$ & Shortfall $U_k-J_k$ & Early success-area \\ \midrule
+0  & 50.00\% & 50.00\% & 0.00 pp & 31.37\% \\
+2  & 50.26\% & 50.00\% & 0.26 pp & 31.61\% \\
+6  & 59.81\% & 48.17\% & 11.64 pp & 30.59\% \\
+11 & 28.67\% & 28.34\% & 0.33 pp & 17.25\% \\
+\bottomrule
+\end{tabular}\end{center}
+\fig{.80}{learning_curves.png}{Reward-only training: held-out success versus labels, improvement over the unsteered policy, oracle gap and active CPU time. Error summaries use training seeds as replications.}
+
+\textbf{Primary learnability test.} Across five paired training seeds, steps 0 and 2 both finish at 50\% success. Their difference in early learning-curve area is $+.24\pp$ (95\% interval $[-.44,+.93]\pp$); samples to the prespecified common threshold differ by $-205$ labels ($[-1269,+859]$). Increasing both training horizon and update ratio gives identical observed threshold-crossing counts and no detected area advantage in that additional comparison; the two changes were not isolated. This is \emph{failure to demonstrate superiority}, not an equivalence proof.
+
+\textbf{The central attainable-versus-learned contrast.} Moving from $k=0$ to $k=6$ raises attainable success from 50.00\% to 59.81\% (+9.81 pp), but reduces learned success from 50.00\% to 48.17\% ($-1.83$ pp). The step-6 oracle--actor shortfall is 11.64 pp. The shortfall combines optimization, exploration and policy-selection effects; its size does not identify which is responsible. On hard targets, the exact oracle can succeed 20.49\% of the time but the reward-only actor succeeds about .60\%; a privileged supervised witness shows the policy class itself can do much better. The subsequent follow-up tested those candidate explanations, including what happens when an archived critic is explicitly searched.
+\keypoint{More controllability does not imply a higher learned reward, and a critical window does not alone explain the learning dynamics.}
+\source{Unified A/B/C report, Experiment C; 55 completed training fits and independent evaluation audit.}

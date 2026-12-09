@@ -1,0 +1,9 @@
+{
+  "contexts": 8192,
+  "uniform_geometry_labels": 262144,
+  "privileged_pair_geometry_labels": 9826,
+  "models": 20,
+  "deterministic_actor_geometry_calls": 163840,
+  "stochastic_actor_geometry_calls": 5242880,
+  "stochastic_action_seed": 2243406
+}
