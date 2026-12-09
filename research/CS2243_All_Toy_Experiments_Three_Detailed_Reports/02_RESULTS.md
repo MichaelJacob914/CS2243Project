@@ -279,22 +279,22 @@ The sign changes at **p≈4.13%**; at equal easy/hard weights (`p=.5`) the gain 
 
 #### **Overall success: attainable vs. learned**
 
-| k | Exact native oracle | Final learned mean | Oracle minus learned | Mean reward through first 16,384 labels |
-|---:|---:|---:|---:|---:|
-| 0 | **50.00%** | **50.00%** | 0.00 pp | 31.37% |
-| 2 | 50.26% | **50.00%** | .26 pp | 31.61% |
-| 6 | **59.81%** | **48.17%** | **11.64 pp** | 30.59% |
-| 11 | 28.67% | 28.34% | .33 pp | 17.25% |
+| \\(k\\) | Exact native oracle | Final learned mean ± SE | Oracle minus learned ± SE | Mean reward through first 16,384 labels ± SE |
+| ------- | ------------------- | ----------------------- | ------------------------- | -------------------------------------------- |
+| 0       | **50.00%**          | **50.00 ± 0.00%**       | 0.00 ± 0.00 pp            | 31.37 ± 0.33%                                |
+| 2       | 50.26%              | **50.00 ± 0.00%**       | 0.26 ± 0.00 pp            | 31.61 ± 0.33%                                |
+| **6**   | **59.81%**          | **48.17 ± 0.09%**       | **11.64 ± 0.09 pp**       | 30.59 ± 0.19%                                |
+| 11      | 28.67%              | 28.34 ± 0.01%           | 0.33 ± 0.01 pp            | 17.25 ± 0.08%                                |
 
 
 #### **Hard-target success: attainable vs. learned**
 
-| Intervention step \\(k\\) | Exact oracle success | Learned actor success | Unexploited gap |
-| ------------------------- | -------------------- | --------------------- | --------------- |
-| 0                         | 0.00%                | 0.00%                 | 0.00 pp         |
-| 2                         | 0.52%                | 0.00%                 | 0.52 pp         |
-| **6**                     | **20.49%**           | **0.60%**             | **19.89 pp**    |
-| 11                        | 13.73%               | 13.62%                | 0.11 pp         |
+| \\(k\\) | Exact native oracle | Learned actor success ± SE | Unexploited gap ± SE |
+| ------- | ------------------- | -------------------------- | -------------------- |
+| 0       | 0.00%               | 0.00 ± 0.00%               | 0.00 ± 0.00 pp       |
+| 2       | 0.52%               | 0.00 ± 0.00%               | 0.52 ± 0.00 pp       |
+| **6**   | **20.49%**          | **0.60 ± 0.14%**           | **19.89 ± 0.14 pp**  |
+| 11      | 13.73%              | 13.62 ± 0.01%              | 0.11 ± 0.01 pp       |
 
 **Learning speed:** k2 crossed the preregistered 29.09% threshold **205 labels earlier** on average than k0 (6,758 vs 6,963), with paired 95% interval for k2−k0 **−1,269 to +859 labels**. Early learning-area difference was **+0.24 pp** (95% interval **−.44 to +.93 pp**; exact paired sign-flip p=.4375). All five seeds in both arms finished at **50%** and learned the easy half of the tasks. Neither metric establishes a faster pre-window learner; the small set of seeds also does not prove universal equivalence.
 
