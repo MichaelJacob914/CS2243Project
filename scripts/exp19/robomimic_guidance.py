@@ -16,6 +16,9 @@ exp23 branch-and-select (--select_ks / --select_n, off by default): condition "b
 candidate 0 = the unsteered chunk from x_T, candidates 1..N-1 re-noise the step-k input with fresh noise seeded
 (--seed, e, c, 99) (adsrl/sampler.steered_ddim_sample; k=0 = fresh x_T, plain best-of-N), and executes the one with
 the lowest attractor energy over the active arms (candidate 0 once every arm's attractor is off).
+exp29 re-noise control (--renoise_ks, off by default): condition "r<k>" draws the same candidate 1 as "b<k>:N" (step-k
+input re-noised with the (--seed, e, c, 99) noise) and always executes it, with no energy or critic: the gain of
+re-noising at step k by itself (the sampler-temperature effect), to subtract from the select gain. r0 = a fresh x_T.
     python scripts/exp19/robomimic_guidance.py --task can --settings k0 k7 all --out <dir>"""
 
 import argparse
@@ -43,6 +46,8 @@ def parse():
     p.add_argument("--settings", nargs="*", default=[])
     p.add_argument("--select_ks", type=int, nargs="*", default=[], help="exp23: branch-and-select at these steps")
     p.add_argument("--select_n", type=int, nargs="*", default=[4], help="exp23: candidates per branch-and-select")
+    p.add_argument("--renoise_ks", type=int, nargs="*", default=[],
+                   help="exp29: always execute the step-k re-noised candidate (no selection) at these steps")
     p.add_argument("--targets", type=float, nargs="+", default=[0.05, 0.15, 0.4])
     p.add_argument("--no_base", action="store_true")
     p.add_argument("--episodes", type=int, default=300)
@@ -64,13 +69,15 @@ def parse():
 
 
 def is_select(setting):
-    return setting.startswith("b") and setting != "base"
+    return (setting.startswith("b") and setting != "base") or setting.startswith("r")
 
 
 def parse_select(setting):
-    """'b3:8' -> (3, 8)."""
+    """'b3:8' -> (3, 8, None): select among 8; 'r3' -> (3, 2, 1): always candidate 1 of 2 (exp29 control)."""
+    if setting.startswith("r"):
+        return int(setting[1:]), 2, 1
     k, n = setting[1:].split(":")
-    return int(k), int(n)
+    return int(k), int(n), None
 
 
 def cond_name(setting, lam):
@@ -121,8 +128,9 @@ class Guide:
             return a_g.numpy(), disp.numpy(), Eall(a_g).numpy(), Eall(a_u).numpy(), applied.numpy()
 
     @torch.no_grad()
-    def select(self, obs, pos, active, x_T, k, n, eps, chunks):
-        """Branch-and-select at step k with n candidates (see the module docstring). Returns the tuple of __call__:
+    def select(self, obs, pos, active, x_T, k, n, eps, chunks, pick=None):
+        """Branch-and-select at step k with n candidates (see the module docstring); pick = always execute this
+        candidate (exp29 control). Returns the tuple of __call__:
         (executed chunk, its action change vs candidate 0, its energy, candidate 0's energy, selected != 0)."""
         B, H, A = x_T.shape
         eef = torch.tensor(np.stack([[p[e] for e, _, _ in self.spec["arms"]] for p in pos])).repeat_interleave(n, 0)
@@ -143,7 +151,7 @@ class Guide:
             e = e_all = (-self.q(cond["state"], acts)).view(B, n).numpy()
             act = torch.ones_like(act)
         acts = acts.view(B, n, H, A)
-        idx = np.where(act.numpy().any(1), e.argmin(1), 0)
+        idx = np.where(act.numpy().any(1), e.argmin(1), 0) if pick is None else np.full(B, pick)
         sel = acts[torch.arange(B), torch.as_tensor(idx)]
         disp = (self.unnorm(sel) - self.unnorm(acts[:, 0])).norm(dim=-1).mean(dim=1)
         return sel.numpy(), disp.numpy(), e_all[np.arange(B), idx], e_all[:, 0], (idx > 0).astype(np.float32)
@@ -180,7 +188,8 @@ def timing(g, venv, a):
     out = {}
     sel = [f"b{k}:{n}" for n in a.select_n for k in a.select_ks]
     for s in ["base"] + a.settings + sel:
-        call = (lambda: g.select(obs, pos, act, x_T, *parse_select(s), ids, [0] * len(ids))) if is_select(s) else (
+        call = (lambda: g.select(obs, pos, act, x_T, *parse_select(s)[:2], ids, [0] * len(ids),
+                                 parse_select(s)[2])) if is_select(s) else (
             lambda: g(obs, pos, act, x_T, s, 1.0))
         call()
         ts = []
@@ -197,7 +206,7 @@ def run_condition(g, venv, setting, lam, a):
     queue, live, rows = list(range(a.episodes)), {}, []
     max_steps = g.spec["max_steps"]
     branch = is_select(setting)
-    k_sel, n_sel = parse_select(setting) if branch else (None, None)
+    k_sel, n_sel, pick = parse_select(setting) if branch else (None, None, None)
     n_arms = len(g.spec["arms"])
 
     def start(i):
@@ -218,7 +227,7 @@ def run_condition(g, venv, setting, lam, a):
         obs_b, pos_b = [ep["obs"] for ep in eps], [ep["pos"] for ep in eps]
         if branch:
             a_g, disp, eg, eu, applied = g.select(obs_b, pos_b, act, x_T, k_sel, n_sel, [ep["e"] for ep in eps],
-                                                  [ep["chunk"] for ep in eps])
+                                                  [ep["chunk"] for ep in eps], pick)
         else:
             a_g, disp, eg, eu, applied = g(obs_b, pos_b, act, x_T, setting, lam)
         call_s = time.time() - t0
@@ -264,7 +273,7 @@ def main():
         json.dump(timing(g, venv, a), open(tp, "w"), indent=1)
     calib = json.load(open(cp))
     conds = ([] if a.no_base else [("base", 0.0)]) + [(f"b{k}:{n}", 0.0) for n in a.select_n
-                                                      for k in a.select_ks] + [
+                                                      for k in a.select_ks] + [(f"r{k}", 0.0) for k in a.renoise_ks] + [
         (s, calib[s][str(t)]["lam"]) for t in a.targets for s in a.settings]
     path = os.path.join(a.out, "episodes.csv")
     done = {r["condition"] for r in csv.DictReader(open(path))} if os.path.exists(path) else set()

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When should we steer? Combined results (Charles + Michael), 2026-12-08</title>
+<style>
+  body { font: 15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #222; max-width: 1100px;
+         margin: 2em auto; padding: 0 1.2em; }
+  h1 { font-size: 1.6em; margin-bottom: .2em; } h2 { margin-top: 2.2em; border-bottom: 1px solid #ddd; }
+  .sub { color: #666; } .who { font-size: .8em; color: #555; background: #f1f1f1; padding: 1px 6px; border-radius: 3px; }
+  .strong { color: #1a6b3c; font-weight: 600; } .moderate { color: #8a6100; font-weight: 600; }
+  .weak { color: #a33; font-weight: 600; }
+  figure { margin: 1.2em 0; } figure img { max-width: 100%; border: 1px solid #eee; }
+  figcaption { font-size: .88em; color: #444; margin-top: .3em; }
+  table { border-collapse: collapse; margin: .8em 0; font-size: .92em; }
+  th, td { border: 1px solid #ddd; padding: 4px 9px; text-align: left; vertical-align: top; }
+  th { background: #f6f6f6; } .box { background: #fff8e6; border-left: 4px solid #e6a700; padding: .6em 1em; }
+  .pending { background: #eef4fb; border-left: 4px solid #0072B2; padding: .6em 1em; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; } code { font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>When should we steer a frozen diffusion policy?</h1>
+<p class="sub">Combined results from Charles's adaptive-step DSRL work (exp0–14, Nov 3–20) and Michael's test-time
+steering work (exp15–29, Dec 3–8). Same base checkpoints on robomimic (DPPO, K = 8 / 8 / 20). Draft for the team,
+2026-12-08.</p>
+
+<h2 id="thesis">The storyline</h2>
+<p><b>Steer at one fixed, intermediate denoising step, chosen per policy.</b> This holds for RL on the noise
+(Charles) and for test-time selection (Michael). Early steps have the most control over the action, but that control
+gets exploited or destabilizes training. Late steps barely move the action. Choosing the step per state does not
+help, and two cheap probes pick the per-policy step.</p>
+<table>
+<tr><th>#</th><th>Claim</th><th>Evidence</th><th>Strength</th></tr>
+<tr><td>1</td><td>How much a step-k injection can move the action falls steadily with k; discrete choices are settled
+around step 5–6 of 20</td><td>Charles: authority, critical windows. Michael: commitment</td>
+<td class="strong">strong (no training)</td></tr>
+<tr><td>2</td><td>RL: an intermediate step beats DSRL's k0; very late steps are too weak</td>
+<td>Charles: transport 3 seeds. Michael: Avoid DSRL k0–k6, 12 runs per step</td>
+<td class="moderate">moderate (temperature caveat, §7)</td></tr>
+<tr><td>3</td><td>Selection: an intermediate step holds up as N grows; best-of-N at k0 gets exploited</td>
+<td>Michael: 9 settings (Avoid ×6, robomimic ×3)</td><td><span class="strong">strong on Avoid</span>; on robomimic part of it is re-noising alone (§7)</td></tr>
+<tr><td>4</td><td>Don't learn k per state; pick one per policy with two probes</td>
+<td>Charles: adaptive k ties k5 at 2× compute, no headroom. Michael: probe rule</td>
+<td class="strong">strong</td></tr>
+<tr><td>5</td><td>Which family works depends on the policy: on π0.5 the noise barely decides the outcome, so selection
+does nothing and one late gradient step does</td><td>Michael: π0.5 LIBERO. Charles: π0.5 DSRL saturates</td>
+<td class="moderate">moderate</td></tr>
+<tr><td>6</td><td>Selection with a critic of the frozen policy (no RL) matches DSRL on Avoid, but RL wins clearly on
+robomimic transport</td><td>Michael: DSRL vs select. Charles's DSRL numbers on the same checkpoints</td>
+<td class="moderate">Avoid only for the head-to-head</td></tr>
+</table>
+
+<h2 id="c1">1. Control falls with k; choices are settled early</h2>
+<figure><img src="figs/charles_fig3a_authority.png">
+<figcaption><span class="who">Charles</span> Action std over the steering noise and ‖a − a<sub>base</sub>‖ vs
+k/(K−1), 500 states × 64 noises, no training. Falls monotonically on every task: at the last step the action moves
+15–20 % as much as at k0 (can 0.131 → 0.036, square 0.078 → 0.013, transport 0.083 → 0.011).</figcaption></figure>
+<figure><img src="figs/charles_exp14_midpoints_by_phase.png">
+<figcaption><span class="who">Charles</span> Transport, no RL, preregistered (exp14). The step where the action
+cluster and grippers are half decided is ≈ 5–6 of 20 in every task phase (no phase shift, p = 0.66 for the action
+cluster); the critic value is decided much later (≈ 16–17). Discrete choices are made in an early-to-middle window.
+</figcaption></figure>
+<figure><img src="figs/commitment.png">
+<figcaption><span class="who">Michael</span> How often a fresh sample changes the outcome, by step. On Avoid the gap
+choice is still open early; π0.5 barely depends on the noise (a fresh sample changes the first lifted object in only
+4.5–12.5 % of episodes), which is why selection cannot redirect it (§5).</figcaption></figure>
+
+<h2 id="c2">2. RL: intermediate steps beat k0, late steps are too weak</h2>
+<div class="two">
+<figure><img src="figs/charles_transport_seeds_final.png">
+<figcaption><span class="who">Charles</span> Transport, 3 seeds, 9M env steps, mean of the last 3 deterministic
+evals: k0 (DSRL) 0.83, k3 0.90, k5 0.91; seed ranges do not overlap. Adaptive k (fixed) ties k5 at 0.91;
+uniform random k 0.84.</figcaption></figure>
+<figure><img src="figs/charles_fig2_sweep.png">
+<figcaption><span class="who">Charles</span> Final success vs k. Late steps are worse (transport k14 0.46, k19 0.20 at
+6M; can and square k7 ≈ 0.77–0.81). <b>Caveats:</b> 1 seed per late k; this figure uses the single last eval
+(transport k8 shows 0.88 here vs 0.82 as a last-3 mean).</figcaption></figure>
+</div>
+<figure><img src="figs/dsrl_curves.png">
+<figcaption><span class="who">Michael</span> DSRL on D3IL Avoid (6 cells × 2 seeds per step; 100 stochastic eval
+episodes). k0 and k2 learn fastest but collapse at 12k (10/12 and 5/12 runs below .2); k4 is slower and never
+collapses; k6 is too weak. Same shape as Charles's transport result: early = fast but unstable, late = weak.
+</figcaption></figure>
+
+<h2 id="c3">3. Selection: intermediate steps hold up as N grows</h2>
+<figure><img src="figs/intermediate_k.png">
+<figcaption><span class="who">Michael</span> Select gain vs number of candidates N, with a critic of the frozen
+policy as the energy. k0 = plain best-of-N over whole samples: its gain falls as N grows because the critic's errors
+get exploited (Avoid m1 gap 5: +.74 at N4 → +.03 at N64). The best fixed intermediate step stays flat.
+Avoid: 400 episodes per cell; robomimic: 200.</figcaption></figure>
+<figure><img src="figs/intermediate_regret.png">
+<figcaption><span class="who">Michael</span> Mean regret over N of three fixed steps. The intermediate step loses
+.004–.091 (mean over N) in all 9 settings; k0 loses .016–.484 and the last step .068–.645. Exception: on Avoid m3
+gap 8 the best fixed step is late (k6).</figcaption></figure>
+
+<h2 id="c4">4. Don't learn k per state; pick one per policy</h2>
+<div class="two">
+<figure><img src="figs/charles_exp13_headroom.png">
+<figcaption><span class="who">Charles</span> Transport, 3 seeds, 600 paired episodes: choosing (k, w) per state with
+the critic over 20 × 32 options scores 0.878, best-of-640 at k0 scores 0.873 (p = 0.83). No headroom for a learned
+per-state step. Adaptive k also costs ≈ 49 GPU-h per run vs 22–25 for a fixed step.</figcaption></figure>
+<figure><img src="figs/probe_rule.png">
+<figcaption><span class="who">Michael</span> Picking the per-policy step for selection: two probes (N = 16 at k0
+vs a calibrated later step, on 50 episodes) pick it with regret .010–.036 on held-out episodes, in 6 Avoid settings
+(2 prospective, rule frozen beforehand). Always-k0 or always-calibrated each fail in some settings.</figcaption></figure>
+</div>
+
+<h2 id="c5">5. Which family works depends on the policy</h2>
+<div class="two">
+<figure><img src="figs/cost_gain.png">
+<figcaption><span class="who">Michael</span> Gain vs network evaluations per chunk. With a misspecified energy, one
+late gradient step is the cheapest gain (≈ 1/8 the compute of guiding every step).</figcaption></figure>
+<figure><img src="figs/libero_tradeoff.png">
+<figcaption><span class="who">Michael</span> π0.5 on LIBERO: one gradient step at k9 matches or beats guiding at
+every step (redirect +.48 vs +.38; LIBERO-10 +.30 vs +.28, replicated on 3 init sets). Selection redirects 0 of
+1,200 episodes.</figcaption></figure>
+</div>
+<figure><img src="figs/charles_pi05_final.png">
+<figcaption><span class="who">Charles</span> DSRL on π0.5 (LIBERO, 3 seeds, 1M steps) lifts 0.20–0.74 to
+0.92–0.99, and k0 / k3 / adaptive tie: LIBERO saturates, so it shows "steering works" but says nothing about k.
+</figcaption></figure>
+
+<h2 id="c6">6. Selection vs RL</h2>
+<figure><img src="figs/dsrl_vs_select.png">
+<figcaption><span class="who">Michael</span> D3IL Avoid: base, DSRL's best step at 8k env steps (hindsight pick),
+and critic selection at the probe rule's step with N = 16 (no hindsight). Selection is ahead on 3 cells (by .02–.06)
+and .02–.04 behind on the other 3.</figcaption></figure>
+<figure><img src="figs/rollouts.png">
+<figcaption><span class="who">Michael</span> Environment interaction: the critic's data (≈ 77k chunks per policy,
+shared by all target gaps) costs 5–10× one DSRL run. Whether a critic fit on DSRL-sized data still matches is
+untested on Avoid (on robomimic, 1,000 episodes keep about 2/3 of the gain).</figcaption></figure>
+<p><b>Robomimic, same base checkpoints</b> (not paired: different eval seeds and protocols):</p>
+<table>
+<tr><th>task</th><th>base</th><th>Charles: RL on the noise (final)</th><th>Michael: critic select (best cell)</th></tr>
+<tr><td>can</td><td>.42 / .395</td><td>0.92–0.98 for every k 0–6, adaptive and random k</td><td>.865 (k2, N8)</td></tr>
+<tr><td>square</td><td>.505 / .465</td><td>0.92–0.98 (same)</td><td>.87 (k4, N64)</td></tr>
+<tr><td>transport</td><td>.195 / .155</td><td>k0 0.83, k5 0.91 (3 seeds, 9M steps)</td><td>.415 (k8, N16)</td></tr>
+</table>
+<p>Framing: selection is training-free and cheap and gets most of the way on can and square; it is far behind RL on
+transport. It is not a replacement for RL on hard tasks.</p>
+
+<h2 id="c7">7. The open confound: re-noising alone helps</h2>
+<div class="box">Re-noising the step-k input from the denoiser's clean-action estimate makes samples less random, so
+k ≥ 1 samples can beat the base policy with no RL and no selection. Charles's own review flagged this
+(<code>notes/blind_review_2026-11-08.md</code>); it affects claim 2 (RL) and the robomimic half of claim 3.</div>
+<figure><img src="figs/charles_norl_per_k.png">
+<figcaption><span class="who">Charles</span> No RL, no selection: success when step k is re-noised once with
+w = 0 (black) or w ~ N(0, I) (gray), 200–600 episodes per point. The gray line is exactly what our selection
+candidates are. Can: k1 0.665 vs base 0.421 (+.24), falling to ≈ base by k7. Square: at most +.14 (k1), ≤ +.05 for
+k ≥ 4. Transport: at most ≈ +.07.</figcaption></figure>
+<p><b>Preliminary read</b> from this figure before exp29 (different seeds from ours): our best can cell (k2,
++.47) would be ≈ +.21 re-noising and ≈ +.26 selection; our best square cell (k4, +.405) is almost all selection;
+transport (k8, +.26) mostly selection. On Avoid the gain is choosing the right gap, which re-noising alone does not
+do.</p>
+<div class="pending" id="exp29"><b>exp29 result</b> (our exact seeds, 200 episodes per condition, paired by episode;
+can and square base reproduce exactly, transport within noise). Condition r&lt;k&gt;: always execute the re-noised
+candidate, no critic.
+<table>
+<tr><th></th><th>can</th><th>square</th><th>transport</th></tr>
+<tr><td>base</td><td>.395</td><td>.465</td><td>.145</td></tr>
+<tr><td>re-noise only, best step</td><td>.650 (k1, k2)</td><td>.580 (k5)</td><td>.255 (k5)</td></tr>
+<tr><td>best select cell = re-noise + selection</td><td>k2 N8: +.470 = <b>+.255</b> + .215</td>
+<td>k4 N64: +.405 = +.050 + <b>.355</b></td><td>k5 N4: +.270 = +.110 + <b>.160</b></td></tr>
+<tr><td>selection gain at k0, small N → large N</td><td>+.400 (N4) → +.100 (N64)</td><td>+.275 → +.150</td>
+<td>+.195 (N4) → −.020 (N32)</td></tr>
+<tr><td>selection gain at the best intermediate step, same N</td><td>k3 +.240 → +.225</td><td>k4 +.340 → +.355</td>
+<td>k5 +.160 → k16 +.130</td></tr>
+</table>
+<ul>
+<li><b>The confound is large only on can</b>: re-noising alone is about half of the best can gain. On square and
+transport most of the gain is the critic's choice.</li>
+<li><b>What survives</b>: after subtracting re-noising, best-of-N at k0 loses its selection gain as N grows on all
+three tasks, while an intermediate step keeps it. At small N (2–8), k0 is as good or better. Single-N comparisons
+(e.g. N = 16) are within about 2 se.</li>
+<li><b>Not addressed</b>: claim 2 (RL at an intermediate step beats DSRL) still needs the temperature-matched DSRL
+control.</li>
+</ul></div>
+<figure><img src="figs/renoise_vs_select.png">
+<figcaption><span class="who">Michael</span> exp29: gain over base for re-noising alone (gray, ±1 se), and critic
+select at N = 16 and at the best N. Shaded = what the critic's choice adds. </figcaption></figure>
+<p>Still missing for claim 2: Charles's reviewer's control, DSRL at k0 with a scaled-down x<sub>T</sub>
+(temperature-matched), ≈ 6 GPU-h on can.</p>
+
+<h2 id="drop">What not to present (or appendix only)</h2>
+<ul>
+<li>Can, square and LIBERO results as evidence about k: every method ends at 0.92–0.99, so they cannot separate
+methods. Use them only for "steering works".</li>
+<li>Residual SAC (broken initialization, not a weak baseline), furniture (never compared), π0 with DSRL's tiled noise
+(collapses π0 untrained, 0.87 → 0.15).</li>
+<li>Charles's <code>fig7_ablations</code> (placeholder), <code>transport_6M</code> (replaced by 9M),
+<code>fig6_k_usage</code> (mostly noise). His report header still says "CAN ONLY · 1 SEED" and its Nov 6 bullets
+contradict the final numbers; quote the final last-3 means.</li>
+<li>Seed counts: most of Charles's can/square and late-k results are 1 seed; Michael's Avoid select cells are
+1 seed × 400 episodes (a seed-1 critic replicate exists for the N×k law).</li>
+</ul>
+
+<h2>Where everything is</h2>
+<ul>
+<li>Charles: <code>CS2243Project</code> commit <code>c57e3ea</code>; notes <code>exp_0 … exp_14</code>, figures
+<code>report/assets/figs/</code>, numbers in <code>report/assets/data/*.json</code>.</li>
+<li>Michael: branch <code>guidance-and-windows-20261203</code>; notes <code>exp_15 … exp_29</code>,
+<code>STEERING-RESULTS-2026-12-06.md</code>, figures <code>figures/</code>, meeting page
+<code>report/meeting-2026-12-08/</code>. Comparison figures: <code>scripts/exp28/compare_figs.py</code>,
+<code>scripts/exp24/probe_figure.py</code>.</li>
+<li>Matt: D3IL Avoid task and multi-injection sampler (commit <code>d7dc26e</code>), used by every Avoid result here.
+</li>
+</ul>
+</body>
+</html>

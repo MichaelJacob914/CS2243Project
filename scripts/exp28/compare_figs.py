@@ -32,6 +32,7 @@ BASE = {"m1_g5": .258, "m2_g5": .212, "m3_g5": .185, "m1_g6": .355, "m2_g7": .50
 PROBE_K16 = {"m1_g5": 5, "m1_g6": 5, "m2_g5": 4, "m2_g7": 3, "m3_g5": 0, "m3_g8": 6}
 # Env chunks collected for each policy's critic (exp_27 note, collection line).
 CRITIC_CHUNKS = {"m1": 73828, "m2": 80805, "m3": 77470}
+ACT_STEPS = 4  # env steps per chunk (cfg/adsrl/avoid_m*.yaml act_steps)
 
 INK, MUTED, GRID = "#222222", "#6b6b6b", "#e4e4e4"
 C_BASE, C_DSRL, C_SEL = "#8c8c8c", "#0072B2", "#E69F00"  # gray / blue / orange (Okabe-Ito)
@@ -129,7 +130,6 @@ def fig_dsrl_curves(grids, runs, out):
         low = sum(1 for st in curves if 12000 in st and st[12000] < .2)
         n12 = sum(1 for st in curves if 12000 in st)
         ax.set_title(f"DSRL at step k{k}\n{low} of {n12} runs below .2 at 12k", fontsize=8.5, color=INK, loc="left")
-        ax.set_xlabel("env steps (thousand chunks)", fontsize=8, color=INK)
         ax.set_xticks([0, 4, 8, 12, 15])
         ax.set_ylim(-0.03, 1.05)
     axes[0].set_ylabel("success", fontsize=9, color=INK)
@@ -137,28 +137,35 @@ def fig_dsrl_curves(grids, runs, out):
     axes[-1].text(15.3, base, "base", fontsize=7, color=INK, va="center")
     fig.suptitle("Avoid: DSRL learning curves (thin = one run, 6 cells x 2 seeds; thick = mean) vs training-free select",
                  fontsize=10, color=INK, x=0.01, ha="left")
-    fig.tight_layout(rect=(0, 0, 0.92, 0.97))
+    fig.supxlabel("thousand env steps (evaluated at 0, 8k, 12k, 15k; 4 env steps = 1 chunk)",
+                  fontsize=8.5, color=INK, y=0.01)
+    fig.tight_layout(rect=(0, 0.05, 0.92, 0.97))
     fig.savefig(os.path.join(out, "dsrl_curves.png"), dpi=170)
 
 
 def fig_rollouts(out):
-    bars = [("one DSRL run, to 8k steps\n(one cell, one step k, one seed)", 8000, C_DSRL),
-            ("one DSRL run, to 15k steps", 15008, C_DSRL),
-            ("DSRL sweep behind the table\n(4 steps x 2 seeds x 15k, per cell)", 4 * 2 * 15008, C_DSRL),
+    # DSRL budgets are env steps; one chunk = ACT_STEPS env steps (cfg/adsrl/avoid_m*.yaml act_steps: 4).
+    bars = [("one DSRL run, to 8k env steps\n(one cell, one step k, one seed)", 8000 / ACT_STEPS, C_DSRL),
+            ("one DSRL run, to 15k env steps", 15008 / ACT_STEPS, C_DSRL),
+            ("DSRL sweep behind the table\n(4 steps x 2 seeds x 15k env steps, per cell)", 4 * 2 * 15008 / ACT_STEPS,
+             C_DSRL),
             ("critic training data, per policy\n(shared by all target gaps)", float(np.mean(list(CRITIC_CHUNKS.values()))),
              C_SEL)]
+    ratio_lo = np.mean(list(CRITIC_CHUNKS.values())) / (15008 / ACT_STEPS)
+    ratio_hi = np.mean(list(CRITIC_CHUNKS.values())) / (8000 / ACT_STEPS)
+    ratio_sweep = np.mean(list(CRITIC_CHUNKS.values())) / (4 * 2 * 15008 / ACT_STEPS)
     fig, ax = plt.subplots(figsize=(7.2, 2.8))
     style(ax)
     ax.grid(axis="y", visible=False)
     for i, (name, v, c) in enumerate(bars):
         y = len(bars) - 1 - i
         ax.barh(y, v, height=0.5, color=c, edgecolor="white")
-        ax.text(v + 1500, y, f"{v / 1000:.0f}k", va="center", fontsize=8, color=INK)
+        ax.text(v + 1500, y, f"{v / 1000:.1f}k", va="center", fontsize=8, color=INK)
     ax.set_yticks(range(len(bars)))
     ax.set_yticklabels([b[0] for b in reversed(bars)], fontsize=7.5)
     ax.set_xlabel("environment interaction (chunks of 4 actions; ~20 per episode)", fontsize=8.5, color=INK)
-    ax.set_title("Avoid: rollouts used. The critic's data costs ~5-10x one DSRL run", fontsize=9.5, color=INK,
-                 loc="left")
+    ax.set_title(f"Avoid: rollouts used. The critic's data costs ~{ratio_lo:.0f}-{ratio_hi:.0f}x one DSRL run\n"
+                 f"(~{ratio_sweep:.1f}x the whole DSRL sweep behind the table)", fontsize=9.5, color=INK, loc="left")
     ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:.0f}k"))
     fig.tight_layout()
     fig.savefig(os.path.join(out, "rollouts.png"), dpi=170)
