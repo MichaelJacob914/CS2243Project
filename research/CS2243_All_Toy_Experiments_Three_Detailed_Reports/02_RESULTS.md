@@ -15,7 +15,16 @@
 | Multiway simplex mixtures | Timing ranking changes with mode count and separation, but not according to a universal mode-count law. | One aligned direction, exact scores, nearest-center reward; extra dimensions were irrelevant by construction. |
 | Simplest native-replacement Gaussian | Safe reversal 100%→22.23%→0% at k0/9/14; target g=.31 reach 0→15.62% by k6, while g=.25 falls 100→55.52%. | Critical window and reachability gain need no modes; these are **existence probabilities**. |
 | A/B/C nominal trajectory toy | k0→k6 oracle **50.00%→59.81%**, learned **50.00%→48.17%**. | Results are task- and actuator-dependent, not a general intermediate advantage. |
-| D/E/F follow-ups | Candidate search and post-hoc actor updates use critic information the one-shot actor misses; feature changes and shifted tasks do not guarantee transfer. | Search uses 290 candidates, entropy result is post-hoc, H1b changes actor *and* command critic. |
+| D/E/F follow-ups | Candidate search and post-hoc actor updates exploit attainable commands the original one-shot actor often misses; feature changes and shifted tasks do not ensure transfer. | Search has **2,048 hard** of 4,096 total contexts and 290 candidates/context; entropy is post-hoc; H1b changes actor *and* command critic. |
+| Precursor/pilot | Earlier learned Exp14 Stage 0 tested a stochastic width diagnostic; the trajectory pilot falsified some finite-sampler boundary assumptions. | Neither is a fresh validation of a reward-optimal timestep. |
+
+---
+
+## 0. Earlier learned-diffusion control and trajectory pilot
+
+**Exp14 Stage 0 (distinct learned model).** A noisy two-route demonstration toy trained a small conditional diffusion policy and tested a **stochastic-DDPM regeneration-width** diagnostic against a Gaussian null using matched sampler procedures. In the revised higher-power measurement gate, **8 of 9 measurement seeds passed the primary width criterion** (one failed; the other eight passed). This counts **measurement seeds, not eight independently trained policies**. Earlier low-power and apparent two-rise false positives prompted estimator/sampler corrections. The gate says a width **can be measurable** in that control, not where reward-optimal steering occurs. Source: `scripts/exp14/toy.py`, `exp_14_critical_windows_2026-11-10.md`, `results/exp14/stage0_*`.
+
+**Trajectory pilot (before A/B/C).** For the nominal endpoint actuator, the maximum **initially reachable landing height** was **.21327/.23585/.24269/.24704** as DDIM input count `K` increased through **8/20/40/96**, holding end levels fixed. Thus a target near **.29** changes its initial feasibility under refinement; the nominal `.30` target is a **boundary-only** case in the clean exact-flow reference, whereas `.31/.35` supply strict non-boundary examples of intermediate reach. Keeping the discrete final hop (“fixed-tail rank transport”) is **not the same** as exact clean flow. This pilot challenged the original timing story before the A/B/C freeze. Source: `research/toy_experiments/trajectory_pilot/{report.md,optima.csv,checks.csv}`.
 
 ---
 
@@ -28,6 +37,8 @@ In the original mixture `m²=.45, τ²=.25` (total variance `.70`), the exact sm
 Under the **20-step DDIM map** and physical input displacement `h=.02`, the best sampling input is **`k=11`** (`t=40, a≈.632516`), giving an unconditional positive-sign reward gain of **0.87101 pp**. The gain over using the earliest input is **0.0732 pp**. Choosing the adjacent better neighbor costs only **0.00138 pp**, so the peak is **very shallow**. For `h=.10` the best 20-step physical gain is approximately **4.3480 pp** at `k=11`; the corresponding first-step gain is about **3.9828 pp**. With a fixed *noise-space* kick, `k=0` is instead best.
 
 The analytical forward optimum is not a DDIM optimum: `a*=.53333` falls between scheduled `k=9` and `10`, whereas the finite-DDIM physical winner is `k=11`. At the finite optimum, the *forward* mixture can still be unimodal. Thus a maximum does not identify an observable two-mode “commitment event.”
+
+**Matched realized-output RMS control:** Calibrating a common **.05 final-action RMS** change (rather than setting the same input or noise radius), the primary 20-step scalar study obtained sign-gain estimates of approximately **2.446 / 2.379 / 1.812 pp** at **k0 / k11 / k18**. Under the stated command cap, **k19 cannot attain the RMS target**, so it must be reported as *infeasible*, not as zero reward. This control further weakens the interpretation of a universal interior physical-control advantage. Clipping and large-radius tests were also performed under their own actuator restrictions.
 
 The held-out mixture `(m²,τ²)=(.20,.50)` changes the best step and supplies a two-context adaptive study; a matched one-Gaussian null `(0,.70)` checks whether changes require modes. **Do not** compare these unnormalized, finite-DDIM gains directly with the unit-variance sweep below.
 
@@ -71,7 +82,7 @@ This controlled decrease demonstrates strong **finite-discretization sensitivity
 
 ![Sampler-refinement control holding initial and final noise levels fixed](assets/figures/g02_standardized_refinement.png)
 
-The exact local finite-DDIM Jacobian selected all **38** physical-control winners at `h=.02` and at `h=.10` across the standardized mixtures and two grids, but missed **20/38** at `h=1`. Sampling with five independent sets of 131,072 initial draws agreed with the exact finite winner in **113/114** combinations in a separate smaller-budget comparison; the lone step mismatch had only **0.00015 pp** exact regret. Small differences in a sampled winner should not be overinterpreted.
+The exact local finite-DDIM Jacobian selected all **38** physical-control winners at `h=.02` and at `h=.10` across the standardized mixtures and two grids, but missed **3/38** at `h=.30` and **20/38** at `h=1`. Sampling with five independent sets of 131,072 initial draws agreed with the exact finite winner in **113/114** combinations in a separate smaller-budget comparison; the lone step mismatch had only **0.00015 pp** exact regret. Small differences in a sampled winner should not be overinterpreted.
 
 ### G3. Minimum controls, rescue quantiles, and sample difficulty
 
@@ -137,7 +148,7 @@ To test density estimation rather than model structure, 20 independent calibrati
 
 ### G6. Multimodal simplex: separating mode count from separation
 
-The first table reports the **sampled finite-DDIM step** with maximum physical `h=.5` target-center success in the specified simplex model. “Gain over k0” is a **percentage-point** difference. Five further independent scrambled-Sobol replications evaluate the preselected winner; the SD is **between scrambles**, not a standard error for five trained models.
+The table reports **discovery-bank** finite-DDIM maxima for physical `h=.5` target-center success in simplex models. “Gain over k0” is measured in pp. Five additional scrambled-Sobol runs evaluate **six selected preselected steps**; their SD is **between scrambled quadrature banks**, not across trained models. Do not treat unreplicated discovery maxima as validation-bank averages.
 
 | Model family | Modes `M` | Active dimensions | Separation share `ρ` | Sampled best step | Gain vs k0 (pp) |
 |---|---:|---:|---:|---:|---:|
@@ -149,6 +160,8 @@ The first table reports the **sampled finite-DDIM step** with maximum physical `
 | Fixed squared center distance 3 | 4 | 3 | .375 | 5 | +.1801 |
 | Fixed squared center distance 3 | 8 | 7 | .1875 | 5 | +.1648 |
 | Fixed squared center distance 3 | 16 | 15 | .09375 | 6 | +.1450 |
+
+**Held-out scramble check, `h=.5` and fixed `ρ=.6`** (five scrambles; `mean ± sample SD` of selected-step gain over k0, in pp): **M=2: .23804±.00108; M=4: .11261±.01687; M=8: .05920±.00409; M=16: .02380±.00557**. Under fixed squared-center distance, the available M=8/16 checks were **.15656±.01409** and **.13214±.00688 pp**. A separate four-mode low-versus-high separation comparison moved the selected physical-step winner from **k7 to k3** at `h=.5`; simply adding modes does not isolate the cause.
 
 For **both tested physical radii**, the analytical forward-law best step was the noisiest available level in all **12 prespecified configurations**, while finite DDIM selected a later step in each. With both tested noise-space kick radii the selected step was **`k=0` throughout**. A 32D embedding of the 8-mode case left decision and steering outcomes invariant **because the extra 25 dimensions were deliberately irrelevant**. These observations demonstrate confounds involving separation and numerical transport; they do not show that robots with more modes prefer earlier edits.
 
@@ -201,7 +214,9 @@ With the nominal **bimodal route** coefficient, bounded native replacement and *
 
 A random *uniformly sampled* command succeeds on only **8.09%** at k8 and **1.30%** at k11. The median necessary noise command rose from about **.883** to **1.557**, while the physical displacement to a safe route boundary stayed around **.636 RMS**; thus later command failure is strongly linked to the actuator's decreasing physical leverage. The sustained **75%→25% window** is `k=8…11` (sampled log-SNR width approximately `.944`), and Gaussian/endpoint-only nulls have a **narrower `k=7…9`** window.
 
-With physical input-displacement cap `H=.25`, the actuator cannot safely reverse even at the beginning. A critical window is meaningful only after fixing the safety event and control budget.
+**Actuator, threshold and strength controls:** With a **centered input box** `H=.25`, safe reversal is below the chosen authority threshold even at the earliest step. Native replacement with smaller/larger command boxes **W=.5/2** moves the 75%→25% bracket to **k4…6 / k12…14**; a sign-only event (without clearance) has a later bracket **k11…14**. Clipping, schedule, initial-law and null controls also change the profile. Placing the mixture in the **irrelevant endpoint coordinate** produces a Gaussian-like route window rather than a new semantic route window. A critical window exists only after fixing its event and budget.
+
+**Failed output-RMS matching:** The initial native decoded-path RMS target was **.537051**. Under tested command caps it is **attainable only at k0**; later/native, additive and centered input arms cannot reach that calibration target. An impossible calibration is **not evidence of zero reward under a matched budget**, and no later-stage equal-output-RMS learned-controller comparison was completed. Because **native `w=0` can already change the output**, strength is not generally zero at zero command.
 
 ![Experiment A's operational safe route-reversal authority](assets/figures/a01_route_authority.png)
 
@@ -229,7 +244,7 @@ The step was chosen on validation, then evaluated on **4,096 paths per signed ta
 **Strength, refinement, actuator and geometry checks:**
 
 - Replacing the native command with a matched **input-displacement** box gives exact best-over-first oracle improvements of only **+0.14 pp** at `H=.25` and **+0.33 pp** at `H=.50` (some reports round the latter `.34 pp`). Kicks have no nominal interior advantage.
-- Native **plus** the physical cap can be *worse* than the physical-box actuator alone because the native and allowed physical boxes may not overlap. **`w=0` is not a free pass.**
+- Native **plus** a centered-input cap (intersection of feasible sets) can be *worse* than the centered-input actuator alone because the intersection may be empty. **`w=0` is not a free pass**; adding the unedited action as an explicit option changes the feasible set (e.g. nominal initial paired-bank feasibility **50.00%→51.18%** when free pass is permitted). Do not conflate coefficient-input H, decoded-path RMS and landing-output displacement.
 - The nominal hard `.30` threshold is affected by exact-flow **closed-boundary equality** and finite-DDIM contraction. The `.31`/`.35` Gaussian targets retain a strict intermediate native advantage in the exact-flow control.
 - Increased DDIM resolution does not automatically prove the nominal `.30` finite-grid gain is an intrinsic diffusion-time optimum. Under a separate exact rank-transport reference, the initial boundary becomes feasible.
 
@@ -242,17 +257,27 @@ The step was chosen on validation, then evaluated on **4,096 paths per signed ta
 
 The held-out cell changed **multiple** factors; it demonstrates the absence of a universal intermediate advantage but does **not** identify one unique cause. A separate exact-factorial comparison gave approximately **−15.76 pp**; this is *not* the paired-bank number in the figure.
 
+**Task-frequency reweighting without changing the model:** Let `p` be the probability of the *hard* `.30` landing goal, with the nominal side distribution otherwise unchanged. Reweighting the **existing exact B per-task factors** gives the k6-minus-k0 attainable-success contrast
+
+`Δ(p) ≈ −0.008817 (1−p) + 0.204925 p` (success-rate units).
+
+The sign changes at **p≈4.13%**; at equal easy/hard weights (`p=.5`) the gain is **≈+9.805 pp**, whereas an almost exclusively easy-target population can prefer k0. This is **a reweighting of archived exact outcomes, not newly trained or retested diffusion policies**.
+
+![Reweighting the task mixture changes which intervention step is preferable](assets/figures/g13_task_mix_reweighting.png)
+
 ![Nominal advantage and held-out sign reversal, using comparable paired-bank contrasts](assets/figures/g12_heldout_reversal.png)
 
 **Does A's window predict the best step or reward loss?** Not reliably. The first nominal sustained joint-reward loss is near **k8**, but the route-reversal window does not consistently time loss across changed targets, aperture widths and evaluation strata. On four prespecified held-out falsification cases it correctly timed two, signaled loss where none occurred in one, and missed a late loss in another. In a wider set, changing the comparison's validated reference can reduce apparent timing accuracy from **9/12 to 2/12**. These cells overlap and are not independent trials. The Gaussian-only window often predicts similarly.
 
-**A different optimizer (CEM):** With direct cross-entropy search over a 96-parameter actor and **65,536 reward queries per fit**, five-seed learned/achieved success was **31.03% at k0** and **35.09% at k6**: nominal difference **+4.06 pp**, paired 95% interval **−11.73 to +19.85 pp**. This wide interval does not establish an advantage. CEM uses geometric-violation tie-breaking and is **not** the DSRL learner in C.
+**A different optimizer (CEM):** The completed **350-fit** grid includes many steps, schedules, actuators and landing tolerances; the following is just the **20-step cosine/native, tolerance .05** slice. Each fit uses a 96-parameter actor and **65,536 reward queries**, with five seeds per listed cell. Achieved means at **k0/k2/k6** were **31.03% / 32.91% / 35.09%**, against native oracles **50.00% / 50.24% / 59.81%** in that slice; the selected **k6−k0** achieved difference was **+4.06 pp**, paired 95% interval **−11.73 to +19.85 pp**. The broad search of actor parameters uses **geometric-violation tie-breaking**; it is **not** reward-only DSRL and has a larger query budget. Its interval does not establish a general intermediate advantage. Other CEM cells are indexed in `experiment_b/cem/summary.csv`.
 
 ![CEM: direct parameter-search learning curves and oracle shortfalls](assets/figures/b02_cem_learning.png)
 
 ### C. Reward-only RL: does an actor use the extra reachability?
 
 **Prespecified primary comparison: k0 versus k2**; **secondary: k6 and k11**. Five training seeds per step, **32,768 binary reward labels per full run**. Final **one-command actor** outcomes:
+
+#### **Overall success: attainable vs. learned**
 
 | k | Exact native oracle | Final learned mean | Oracle minus learned | Mean reward through first 16,384 labels |
 |---:|---:|---:|---:|---:|
@@ -261,11 +286,21 @@ The held-out cell changed **multiple** factors; it demonstrates the absence of a
 | 6 | **59.81%** | **48.17%** | **11.64 pp** | 30.59% |
 | 11 | 28.67% | 28.34% | .33 pp | 17.25% |
 
+
+#### **Hard-target success: attainable vs. learned**
+
+| Intervention step \\(k\\) | Exact oracle success | Learned actor success | Unexploited gap |
+| ------------------------- | -------------------- | --------------------- | --------------- |
+| 0                         | 0.00%                | 0.00%                 | 0.00 pp         |
+| 2                         | 0.52%                | 0.00%                 | 0.52 pp         |
+| **6**                     | **20.49%**           | **0.60%**             | **19.89 pp**    |
+| 11                        | 13.73%               | 13.62%                | 0.11 pp         |
+
 **Learning speed:** k2 crossed the preregistered 29.09% threshold **205 labels earlier** on average than k0 (6,758 vs 6,963), with paired 95% interval for k2−k0 **−1,269 to +859 labels**. Early learning-area difference was **+0.24 pp** (95% interval **−.44 to +.93 pp**; exact paired sign-flip p=.4375). All five seeds in both arms finished at **50%** and learned the easy half of the tasks. Neither metric establishes a faster pre-window learner; the small set of seeds also does not prove universal equivalence.
 
 At k6, the nominal oracle is **+9.81 pp** over k0, yet the final learned actor is **−1.83 pp** versus k0 (paired interval approximately **−2.08 to −1.58 pp**). On the untouched task mix the k6 actor succeeds on **95.74%** of easy targets but just **0.60%** of hard targets, whose exact oracle ceiling is **20.49%**. At k11 the lower learned rate tracks a much lower oracle ceiling more closely.
 
-**Additional C controls:** 65,536-label stronger training with two updates per new post-warm label still gave **50%** final at both k0 and k2; full early-area difference **−.007 pp** (95% interval **−.042 to +.027**). Under native replacement plus physical controls `H=.25/.50`, final rates at k0/k2 were **10.814/10.850%** and **20.252/20.342%**; these tiny advantages do not demonstrate meaningful speed gains. Removing the seed from the k0 actor and command critic left final at 50%, with a secondary early-area increase of **+1.44 pp**; it changes input dimension and is not an isolated latent-representation result.
+**Additional C controls:** Stronger **65,536-label training** with two updates per new post-warm label still gave **50% final** at k0 and k2. Its **early-area difference through 16,384 labels, normalized by 16,384** was **−.007 pp** (95% interval **−.042 to +.027**); do not call this a full-65,536-label area. With a **centered coefficient-input displacement box alone**—`u_k + H v`, **not** native replacement plus a physical cap—final means at k0/k2 were **10.814/10.850%** for `H=.25` and **20.252/20.342%** for `H=.50`. The tiny differences do not demonstrate a speed benefit, nor do they isolate a *strength-matched native* learning effect. No equal-output-RMS matched learning runs were completed (the archived queue has zero jobs). Removing the seed from both the k0 actor and command critic left final reward at 50%, with a secondary early-area increase of **+1.44 pp**; it changes the input representation/dimension and is not an isolated actor-only comparison.
 
 ![Reward-only learned curves and ceiling shortfalls](assets/figures/c01_learning_curves.png)
 
@@ -282,11 +317,11 @@ For **k6 hard targets**:
 | Population existence / exact oracle | **20.49%** |
 | Population success under one uniform random command | **0.4021%** |
 | Original learned actor on untouched bank | **0.60%** |
-| Mean number of successful hard-target online experiences already in each archived learner | About 160–202 |
+| Successful hard-target online experiences **per learner** across five original training seeds | **160–202 across seeds** (range, **not** an average) |
 | Final command critic correct on forced success–failure ranking pairs | **99.88%** |
 | Local critic-gradient cosine toward closest successful command on actor misses | **+.018** |
 
-The critic's high forced-pair accuracy is a **case-control ranking statistic on feasible prefixes**, not naturally calibrated success probability or evidence that its gradient is useful everywhere. The actor re-executed successfully on only **98 of 930** historical success contexts when those five learners were revisited, so positive experiences existed without universal retention of successful decisions.
+The critic's high forced-pair accuracy is a **case-control ranking statistic on feasible prefixes**, not naturally calibrated success probability or evidence that its gradient is useful everywhere. On the separate probe bank, **stochastic actor samples** succeeded on about **1.870%** of hard tasks versus **.615%** for deterministic mean commands; neither actor execution mode changes the **deterministic diffusion sampler**. A privileged supervised actor-class witness achieved about **15.03%** hard success on the new bank, showing representational capacity in this setup, not reward-only learned success. A useful positive/negative pair ranking does not imply a useful local gradient; gradient diagnostics found weak average alignment. The actor re-executed successfully on only **98 of 930** historical success contexts when those five learners were revisited, so positive experiences existed without universal retention of successful decisions.
 
 In the **2×2 directed-collection × critic-replay** experiment, on the *new follow-up evaluation bank*:
 
@@ -303,16 +338,16 @@ The directed proposal **itself**, not the trained actor, succeeds on **9.6981%**
 
 ### D2. Can a trained critic select good commands when offered candidates?
 
-A **17×17 fixed command grid plus the actor command**, **290 total candidates per context**, is evaluated on a common **4,096-context** hard-task bank. Commands are proposed before reading their true rewards. Selection is performed by two separately learned critics and compared with *hindsight best on the same bank*:
+A **17×17 fixed command grid plus the actor command** yields **290 total candidates per context**. The common bank has **4,096 contexts total: 512 per each of eight signed tasks, including 2,048 hard-target contexts**, reused across five trained model seeds. The following table reports **hard-task success over the 2,048 hard contexts per seed** (e.g. **422/2,048 = 20.61%** for each critic and the bank-best). It is **not** a 4,096-hard-context evaluation. Commands are proposed before reading their true rewards. Selection is performed by two separately learned critics and compared with *hindsight best on the same bank*:
 
 | Selector | Hard-task success on common bank | Required search |
 |---|---:|---|
 | Original deterministic one-shot actor | **0.52%** | One command |
-| Learned **command-space critic** `Q_W` | **20.61%** | Score 290 commands, no candidate suffix decodes for ranking |
-| Learned **clean-action critic** `Q_A` | **20.61%** | Decode and score 290 final actions |
-| Offline bank-best outcome | **20.61%** | True outcome labels, not deployable |
+| Learned **command-space critic** `Q_W` | **20.61%** (422/2,048) | Score 290 commands; **in principle** no suffix decodes needed merely to rank with QW |
+| Learned **clean-action critic** `Q_A` | **20.61%** (422/2,048) | Decode and score 290 final actions |
+| Offline bank-best outcome | **20.61%** (422/2,048) | True outcomes within this bank, privileged/offline—not a continuous-box oracle |
 
-Even though the two critics attain identical *average* hard success, they select identical candidate indices only about **20.4%** of the time. Equal success is **not** equal selected commands or compute cost. This is an **offline selection diagnostic**, not proof that a search method beats the actor with matched computation, nor an oracle over all possible commands.
+Even though the two critics attain identical *average* hard success, they select identical candidate indices only about **20.4%** of the time. Equal success is **not** equal selected commands or compute cost. The **offline analysis actually suffix-decoded all candidates** for `Q_A` and outcome measurements, even though a separate deployable `Q_W` ranker would not need to do so *for ranking alone*. The 290 candidates are **a fixed grid plus one actor command**, not 290 independent random proposals. This is an **offline selection diagnostic**, not a compute-matched performance comparison or an oracle over all possible commands. The five model seeds reuse the same evaluation contexts; they are not 5×2,048 independent hard contexts.
 
 ### D3. Frozen-critic actor continuation and post-hoc entropy
 
@@ -325,7 +360,7 @@ A later **matched post-hoc** control keeps the *same stochastic reparameterized 
 | Retain terminal entropy coefficient (mean ≈ .193) | **.71%** | 48.30% |
 | Set entropy coefficient to zero | **19.63%** | 59.37% |
 
-The paired hard-success gain is **+18.91 pp** (95% interval **+18.32 to +19.51 pp**; five positive seed pairs, two-sided sign-flip p=.0625). **No new reward labels** are used in this continuation. The result isolates a terminal actor-objective effect **with fixed critics**; it does **not** test disabling entropy during original online RL. There is no contradiction with the importance of exploration for learning critics.
+The paired hard-success gain is **+18.91 pp** (95% interval **+18.32 to +19.51 pp**; five positive seed pairs, two-sided sign-flip p=.0625). **No new training reward labels** are used in this continuation (**evaluation still computes true outcome labels**). The result isolates a terminal actor-objective effect **with fixed critics**; it does **not** test disabling entropy during original online RL. There is no contradiction with the importance of exploration for learning critics.
 
 ![Frozen-critic stochastic actor updates, terminal entropy retained or removed](assets/figures/d01_entropy.png)
 
@@ -338,13 +373,13 @@ A reward-blind rule chose k6 among k4–k6: its prefix is farther from the seed 
 | k0 | **50.000%** | 50.000% | 6,963 / 6,554 |
 | k6 | **48.169%** | **48.176%** | 6,554 / 6,554 |
 
-At k6, the feature contrast is only **+0.007 pp** in final success (paired interval **−.124 to +.139 pp**); early-area change through 16,384 labels was about **+.012 pp** (interval **−.037 to +.062 pp**). No supported learning benefit was found. However, the audit established that **both the actor and `Q_W` command critic inputs changed**, so this is not a controlled test of actor features alone. No feature comparison in this toy demonstrates emergent semantic structure.
+At k6, the feature contrast is only **+0.007 pp** in final success (paired interval **−.124 to +.139 pp**); **early-area** change through 16,384 labels was about **+.012 pp** (interval **−.037 to +.062 pp**). But the **full-curve normalized area** showed a **small positive +.0102 pp** (unadjusted paired t interval **+.0019 to +.0185 pp**; all five positive differences; two-sided exact sign-flip p=.0625). These are distinct area definitions and should not be collapsed into “every outcome is null.” There is **no demonstrated practically meaningful learning improvement**; the full-curve effect is tiny and exploratory. E's *overall* threshold was **28.99%**, distinct from C's primary **29.09%** threshold. However, the audit established that **both the actor and `Q_W` command critic inputs changed**, so this is not a controlled test of actor features alone. No feature comparison in this toy demonstrates emergent semantic structure.
 
 ![Action time × feature-map learning comparison](assets/figures/e01_representation.png)
 
 ### F. Generalization to new targets and obstacle dimensions
 
-The original nominal actors are **not retrained**. At fixed landing tolerance `.05`, the reported results below are **learned / exact attainable joint success**, as percentages:
+The original nominal actors are **not retrained**. The factorial includes both **re-scoring the same decoded actions under modified success constraints** (fixed inputs) and **running the saved actors under changed task inputs**. These are different transfer questions: lower rescored reward is not automatically evidence that the actor failed to adapt to new features. At fixed landing tolerance `.05`, the reported results below are **learned / exact attainable joint success**, as percentages:
 
 | Test setting | k0 | k6 | k11 |
 |---|---:|---:|---:|
@@ -353,7 +388,7 @@ The original nominal actors are **not retrained**. At fixed landing tolerance `.
 | Targets changed only (`.20/.35`) | **0.0 / 50.0** | **7.1 / 44.7** | 18.5 / 18.6 |
 | Obstacle and targets changed | 0.0 / 50.0 | **3.6 / 38.1** | 12.6 / 15.0 |
 
-Changing targets **alone** breaks k0 actor transfer completely even though `.20` is feasible for *every* initial-noise instance under k0 native replacement. It is therefore not accurate to explain k0's zero transfer reward solely by inability to reach any new target. At k6, changed-target-only mean reward decreases by about **41.23 pp** (paired 95% interval for loss 39.16–43.30 pp), compared with roughly **15.11 pp** for both obstacle dimensions alone. A change in learned route behavior can occur even with a mathematically separated route/endpoint decoder, since the actor receives both task instructions.
+For k0, target `.20` remains **attainable on every initial-noise draw** but target `.35` is **unattainable** under native replacement. The **50% oracle** on the changed-target task therefore comes from the `.20` half; **0% learned transfer** is an actor-selection/generalization failure on feasible `.20`, while `.35` failures are partly an unavoidable reachability limit. Changing targets **alone** breaks k0 actor transfer completely even though `.20` is feasible for every initial-noise instance. It is therefore not accurate to explain k0's zero transfer reward solely by inability to reach any new target. At k6, changed-target-only mean reward decreases by about **41.23 pp** (paired 95% interval for loss 39.16–43.30 pp), compared with roughly **15.11 pp** for both obstacle dimensions alone. A change in learned route behavior can occur even with a mathematically separated route/endpoint decoder, since the actor receives both task instructions.
 
 Under combined target/obstacle shifts the nominal timing ranking need not persist. For held-out width+height `.375/.40`, tolerance `.035`, changed targets `.20/.35`, the **oracle** comparison specifically reverses **+9.86 pp nominal → −15.93 pp held-out** for k6 vs k0; see B and the Gaussian motivation figure. These are separate feasibility checks from F's learned-controller entries above.
 
@@ -361,20 +396,21 @@ Under combined target/obstacle shifts the nominal timing ranking need not persis
 
 ### H1a. Local reward-margin geometry and normalization
 
-The archived Jacobian-derived ratio of route-to-landing response sensitivities changes with how the two margins are scaled:
+The archived H1a statistic is **the median pointwise condition number** `κ(J)=σ_max(J)/σ_min(J)` of a **3×2 smooth task-margin Jacobian** (one route, two opposite-sign endpoint margins, differentiated with respect to two commands). It is **not** a directional sensitivity ratio or a binary-reward gradient. It changes when margin units change. The two landing rows give the endpoint column an extra `√2` multiplicity. Results are from **uniform-command probes at nonsingular points**:
 
-| Margin convention | k0 ratio | k6 ratio | Which is more balanced by this particular ratio? |
+| Margin convention / calculation | k0 median κ | k6 median κ | Smaller numerical κ |
 |---|---:|---:|---|
-| Original normalized margins (`.35/.10`) | **2.176** | **2.026** | k6 modestly |
-| Equal physical margin units (independent smooth calculation) | **1.601** | **1.712** | k0 modestly |
+| Archived normalized-margin diagnostic | **2.176** | **2.026** | k6 |
+| Independent **smooth**, normalized-margin calculation | **2.178** | **2.044** | k6 |
+| Independent **smooth**, equal-physical-unit calculation | **1.601** | **1.712** | k0 |
 
-**Both absolute sensitivities decrease** from k0 to k6. The ordering of relative condition numbers **reverses with units** and the route/end axes are built in. The result is not evidence that intermediate diffusion naturally discovers more semantic or intrinsically reward-aligned directions.
+**Both absolute sensitivities decrease** from k0 to k6. The ordering of relative condition numbers **reverses with units** (compare the **two smooth rows using the same calculation**) and the route/end axes are built in. The result is not evidence that intermediate diffusion naturally discovers more semantic or intrinsically reward-aligned directions.
 
 ---
 
 ## V. Explanatory visualizations (not additional training experiments)
 
-The same archived k6 actor checkpoint was used to visualize matched frozen and steered Gaussian-to-trajectory samples over denoising time. The following percentages are for **illustrated fixed right-side tasks**, with **11,000 matched noise samples**, **not** the balanced A/B/C task mixture:
+The supplied GIF bundle **reports using** an archived k6 actor checkpoint to visualize matched frozen and steered samples. The reviewer could verify the illustrations' displayed tasks and geometry visually, **but could not independently locate/verify the original GIF generator, checkpoint hash or seed manifest** in the inspected tree. Thus the following **displayed percentages have illustration-level, not independently replayed numerical, provenance**. The following percentages are for **illustrated fixed right-side tasks**, with **11,000 matched noise samples**, **not** the balanced A/B/C task mixture:
 
 | Illustrated task | Frozen sampler | Learned k6 steering | Privileged oracle k6 steering |
 |---|---:|---:|---:|
@@ -390,7 +426,7 @@ The same archived k6 actor checkpoint was used to visualize matched frozen and s
 - [Frozen versus learned, easy target](assets/gifs/01_easy_frozen_vs_learned.gif)
 - [Frozen versus learned, hard target](assets/gifs/02_hard_frozen_vs_learned.gif)
 - [Frozen versus task-oracle, hard target](assets/gifs/03_hard_frozen_vs_oracle.gif)
-- [Eight-segment path formation and examples](assets/gifs/04_example_trajectories_8_segments.gif)
+- [Eight-segment path formation with **outcome-selected** (not random) examples](assets/gifs/04_example_trajectories_8_segments.gif)
 
 Animations are intended to clarify *where samples go*, not to replace paired-seed inference, exact population integration, or new validation runs.
 
@@ -400,8 +436,8 @@ Animations are intended to clarify *where samples go*, not to replace paired-see
 
 - **Exact vs finite-bank:** Example: +**9.805 pp** is the nominal exact-population B ceiling gain, +**9.86 pp** is its independent paired-bank estimate, and **−15.93 pp** is the selected held-out paired-bank reversal; keep them separate.
 - **Five seeds:** C, D and E intervals compare paired training seeds. Tens of thousands of evaluation trajectories do not create tens of thousands of independent training replicates. Sign-flip tests with five nonzero paired differences have limited significance resolution.
-- **“CEM success” and “DSRL success” are not interchangeable:** CEM's reward-guided direct parameter search includes geometric tie-breakers; C learns from terminal binary reward through critics.
+- **“CEM success” and “DSRL success” are not interchangeable:** CEM's reward-guided direct parameter search includes geometric tie-breakers; C learns from terminal binary reward through critics. C's centered physical-input training arm is **not** B's native-plus-cap intersection arm.
 - **“Positive replay share” describes critic minibatches**, not the fraction of all generated commands that are successful.
 - **“Critical window” denotes the specific measured safe-reversal or diagnostic event**; it is not necessarily the best intervention step, and stochastic-DDPM diagnostics have a different interpretation from deterministic-DDIM authority.
 - **“Held-out configuration” may change several factors simultaneously.** Do not claim a single isolated cause from the −15.93 pp reversal.
-- **Reproduction:** `critical_window_abc/REPORT.md`, `critical_window_abc/followup/REPORT.md`, `gaussian_motivation/REPORT.md`, `standardized_mixture_sweep/README.md`, original scalar `mixture/README.md`, `CS2243_Separation_Multimodal_Overleaf/main_detailed.tex`, independent `research_audit/CLAIM_VERIFICATION.md` and the audit-corrected `CLAIM_AUDIT.md` contain the definitive implementation- and data-level provenance.
+- **Provenance:** Relevant repository paths include `research/toy_experiments/mixture/`, `research/notes/{analysis_scripts,data}/`, `research/toy_experiments/trajectory_pilot/`, `research/toy_experiments/critical_window_abc/` and `research/gaussian_motivation/`; the independent review is in `toy_research_review.zip`. These code/data sources **are not bundled in the three-document ZIP**. Manuscript plots or report agreement alone do not prove code-level reproduction.

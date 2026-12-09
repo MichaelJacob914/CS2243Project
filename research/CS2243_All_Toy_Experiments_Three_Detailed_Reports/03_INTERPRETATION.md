@@ -2,7 +2,7 @@
 
 **Companion documents:** [1. Experimental setups](01_EXPERIMENTAL_SETUPS.md) · [2. Results](02_RESULTS.md)
 
-This document answers **what the experiments justify**, **what they do not justify**, and **how to use them to motivate a frozen diffusion robot-policy timing study without reasoning backward from the robot results**. The tone is deliberately more critical than a results summary. Negative findings and controls are part of the explanation.
+This document answers **what the experiments justify**, **what they do not justify**, and **how to use them as a transparent conceptual motivation for evaluating frozen diffusion robot-policy timing**. The Gaussian-first presentation is a **teaching order, not the historical order**: the simpler one-Gaussian examples were developed **after** A/B/C (which themselves followed robot observations and a trajectory pilot). They are valid illustrations/counterexamples, **not prospective predictions** of the robotic results. Negative findings and controls are essential parts of this explanation.
 
 ## 1. The most defensible unifying idea
 
@@ -36,7 +36,7 @@ The arrows convey a logical diagnostic progression, **not independent probabilit
 | Final learned one-command success | **50.00%** | 48.17% |
 | Ceiling minus learned success | 0 pp | **11.64 pp** |
 
-This shows that **a larger set of attainable successful outcomes need not lead to higher learned performance**. It does **not** identify one unique reason for the k6 shortfall, imply the actor would necessarily recover with additional training, or imply the same mechanism explains any robotic benchmark.
+This shows that **a larger set of attainable successful outcomes need not lead to higher learned performance**. It does **not** identify one unique reason for the k6 shortfall, imply the actor would necessarily recover with additional training, or imply the same mechanism explains any robotic benchmark. Crucially, the main k0/k6 comparison uses **native absolute noise replacement**, while C's additional input-displacement learners used a **centered box alone**, not native replacement with a second cap. Those control families cannot be treated as the same actuator.
 
 ![Attainable success versus learned success](assets/figures/g11_attainable_learned.png)
 
@@ -67,13 +67,13 @@ The same one-Gaussian model, with **the same native actuator**, yields opposite 
 - Near target `g=.25`: the **initial** command reaches the band on every seed; waiting until k6 reduces reach to **55.52%**.
 - Distant target `g=.31`: the **initial** command reaches the band on none of the seeds; a shifted retained center at k6 makes it reachable on **15.62%**.
 
-The effect is a balance between **reachable-set width** and **reachable-set location**. Early replacement has a common, wide interval that is independent of the original seed. Intermediate replacement has a narrower interval but a seed-dependent center. The target interval can intersect the latter and not the former.
+The effect is a balance between **reachable-set width** and **reachable-set location**, **not evidence of a universal intermediate advantage**. If all intervention times allow the same final-output translation about the same unedited action, the Gaussian timing distinction disappears **by construction**. Early replacement has a common, wide interval that is independent of the original seed. Intermediate replacement has a narrower interval but a seed-dependent center. The target interval can intersect the latter and not the former.
 
 **Supported:** A partially generated proposal can make some otherwise unreachable targets attainable under native replacement.
 
 **Not established:** The intermediate denoising stage intrinsically has better reward geometry or provides a generally stronger steering actuator. At other targets the ranking reverses; at different command limits the ranking changes; a freely chosen **equal final-output edit around the same baseline** has no timing difference by construction.
 
-The exact-flow check matters: the apparently interesting `g=.30` case has a fragile equality at the initial command-box boundary. The `g=.31` and `.35` cases preserve a **strict** intermediate advantage under the corresponding exact-flow reference. This is a stronger example to show groupmates than a claim resting on a discretization boundary.
+The **earlier trajectory pilot already exposed a sampler-refinement boundary counterexample**: for a target around `.29`, increasing the DDIM steps can make initially unreachable landings reachable. The exact-flow check also matters: the apparently interesting `g=.30` case has a fragile equality at the initial command-box boundary. The `g=.31` and `.35` cases preserve a **strict** intermediate advantage under the corresponding exact-flow reference. This is a stronger example to show groupmates than a claim resting on a discretization boundary.
 
 ![The same Gaussian: opposite reachability effects for different target intervals](assets/figures/g09_gaussian_target.png)
 
@@ -87,15 +87,19 @@ The trajectory toy has a bimodal route coefficient `R` and a Gaussian landing co
 
 A 2D plot can therefore illustrate the *entire reward calculation*: one acceptable half-region in the route coordinate and a thin band in the endpoint coordinate, with their intersection as the successful area. The eight-segment path is useful for intuition, but not mathematically necessary for the main A/B/C success event.
 
-**Supported:** A joint task can lose route authority at one stage while simultaneously gaining endpoint reachability at another. Optimal timing must depend on the *full success requirement*, not only the presence of a mode boundary.
+**Supported:** Under the separable sampler and independently bounded route/endpoint commands, joint success feasibility factorizes **within a fixed task** into route-feasibility and endpoint-feasibility probabilities. This factorization comes from the **independence and product feasible set imposed in the toy**, not from generic diffusion semantics. A joint task can lose route authority at one stage while simultaneously gaining endpoint reachability at another. Optimal timing must depend on the *full success requirement*, not only the presence of a mode boundary.
 
-**Not established:** That realistic robot actions have independent route/endpoint factors, the same low-dimensional geometry, or separable/monotone control directions. Those simplifications were built into the toy; they were not discovered by the model.
+**Not established:** That realistic robot actions have independent route/endpoint factors, the same low-dimensional geometry, or separable/monotone control directions. A coupled command budget or nonseparable decoder would in general break the simple product rule. Those simplifications were built into the toy; they were not discovered by the model.
 
 ![Two coefficient dimensions: choice, target band, and reachable boxes](assets/figures/g10_2d_choice_precision.png)
 
 ---
 
 ## 3. A/B/C test related but noninterchangeable hypotheses
+
+### Precursor and pilot — useful failures of overly simple timing stories
+
+The earlier **Exp14 Stage 0** tested a *stochastic-regeneration width diagnostic* on a small **trained** diffusion model; eight of nine measurement seeds passed its revised positive-control gate, but this neither trained eight independent policies nor established the best reward step. The trajectory pilot subsequently showed that a boundary such as `.29` can change **initial feasibility with sampler refinement**. These controls demonstrate why a commitment/window diagnostic and finite-sampler reward peak must not be interpreted as an intrinsic timing law.
 
 ### Experiment A — operational route authority
 
@@ -109,19 +113,23 @@ B uses the route **and** endpoint conditions. On the nominal task mix, k6's ceil
 
 Several controls prevent stronger conclusions:
 
-1. **Budget:** Under common input-displacement boxes the best gain over k0 is **at most about .33 pp** in the specified checks, rather than the native +9.81 pp. “Same-sized command” must be defined in physical, noise or output units.
+1. **Budget:** Under common **centered coefficient-input boxes (a different actuator from native replacement)** the best gain over k0 is **at most about .33 pp** in the specified checks, rather than the native +9.81 pp. Matching the original k0 native **decoded-path RMS** was **infeasible at later times under the tested caps**; this is not a measured zero-gain matched experiment. “Same-sized command” must be defined in input, noise, path-RMS or final-output units.
 2. **Preservation:** Swapping retained landing centers between samples preserves the **population** oracle almost exactly; having the *same* partial trajectory is not the universal explanation. But identity does help the conditional subgroup of initially accurate landings that need route correction.
 3. **Finite sampler:** For the nominal hard `.30` boundary, a finite/DDIM-versus-clean-flow detail affects initial reachability. Nearby strictly out-of-range targets `.31` and `.35` provide a cleaner persistent native example.
 4. **Task shift:** A held-out changed obstacle/targets/tolerance produces **−15.93 pp** k6−k0 on the paired bank, reversing the nominal **+9.86 pp**. Changing several factors at once does not identify the responsible factor, but is a decisive counterexample to *general* intermediate superiority.
-5. **Different optimization:** CEM's average +4.06 pp k6−k0 had a wide five-seed interval spanning zero, even though B's exact oracle advantage is clear. There is no contradiction: reachability and fitted control are different quantities.
+5. **Different optimization:** CEM's average +4.06 pp k6−k0 had a wide five-seed interval spanning zero, even though B's exact oracle advantage is clear. It uses geometric-violation tie-breakers, **65,536 reward queries per fitted actor**, and a different training protocol from C's reward-only learner. There is no contradiction: reachability and fitted control are different quantities.
 
-**Most defensible claim:** Native intermediate replacement can improve *attainable* reward on a task-dependent population; neither its sign nor its magnitude is universal.
+**Even without changing the model or actuator, the task mixture changes the winner.** If the hard-target share is `p`, reweighting B's existing exact easy/hard feasibility values yields `U₆−U₀ ≈ −0.008817(1−p)+0.204925p`. It crosses zero at **p≈4.13%**. At 50/50 hard/easy, k6 gains about **+9.805 pp**; with sufficiently few hard goals, k0 is better. This is a **recalculation from archived task factors**, not a new experiment or a claim about real-world task frequencies.
+
+**Most defensible claim:** Native intermediate replacement can improve *attainable* reward on a task-dependent population; neither its sign nor its magnitude is universal. One must specify the **task distribution** as well as the actuator and command budget.
 
 ![Nominal and held-out attainable-success reversal](assets/figures/g12_heldout_reversal.png)
 
+![The exact task mix alone can reverse the preferred step](assets/figures/g13_task_mix_reweighting.png)
+
 ### Experiment C — reward-only learning under matched training labels
 
-The primary question was whether **pre-window k2 learns faster than k0** at similar reachable ceilings. Both finished at 50% on every training seed; early-area and threshold-crossing differences did not resolve a benefit with five paired seeds. This is **lack of supported evidence**, not proof that every possible actor, learner or task has equal efficiency.
+The primary question was whether **pre-window k2 learns faster than k0** at similar reachable ceilings. Both finished at 50% on every training seed; early-area and threshold-crossing differences did not resolve a benefit with five paired seeds. Specifically, the paired **+0.24 pp** early-area contrast integrates reward **through 16,384 labels and divides by 16,384**, not by the full 32,768- or 65,536-label budget. This is **lack of supported evidence**, not proof of equivalence across learners or tasks.
 
 The secondary comparison reveals a different issue: k6's **+9.81 pp ceiling** did **not** result in a learned improvement. The actor favored easy targets and almost never solved hard ones, while k11's learned success largely tracked its much lower feasible ceiling. In the original five-seed sample,
 
@@ -147,7 +155,7 @@ The follow-up addresses three possible failure mechanisms:
 - **Critic cannot recognize successes?** The archived critics ranked forced positive/failure pairs extremely well and selected successful commands from a 290-candidate grid when feasible. This weakens a claim of global critic-ranking incapacity. It does **not** establish perfect values, good gradients, or effective selection at one evaluation per decision.
 - **Actor cannot or does not choose them?** Yes, for the tested terminal policy: the actor performed poorly despite candidate-bank ranking ability; actor-only optimization with **frozen critics** and no new reward labels recovered much of the hard-task ceiling. This is evidence of an *actor-selection/objective* limitation under the examined conditions, but does not uniquely identify why the original online training arrived there.
 
-The most important distinction is **selection compute**. The `Q_W` latent critic directly scores command candidates; `Q_A` must first decode each candidate to a clean action, then score it. Both attain **20.61%** on the same hard-target bank, compared with **.52%** for the one-shot actor, but both rank **290 candidates**. They are not equal-cost policies and the identical percentage does not mean they chose the same command. The true-success oracle is only the *best of that particular fixed bank*, not a universal optimum.
+The most important distinction is **selection compute and denominator**. The bank has **4,096 total contexts (512 per each of eight signed tasks), including 2,048 hard contexts**; these contexts were reused across five critic/actor model seeds. Both critics obtained **422/2,048 = 20.61% hard success per seed** on the same hard-target bank, compared with about **.52%** for one-command actor selection. Both critics rank **290 candidates** (a fixed 17×17 grid plus one actor command), so their success is **not equal-cost** to one actor call. `Q_W` could rank candidate commands without decoding each, while `Q_A` must decode to clean actions; importantly, the **offline experiment did decode all candidates** to score the clean critic and outcomes. Identical success does not mean identical chosen commands. The privileged hindsight best is only the *best of that finite candidate bank*, not a universal oracle.
 
 **Terminal entropy:** A post-hoc matched continuation with fixed critics and actor updates using the retained entropy coefficient yields **.71%** hard success, whereas removing that bonus yields **19.63%**. This isolates a **terminal frozen-critic actor-objective choice**; it says nothing decisive about switching off entropy during the original RL's *data collection and critic learning*. The correct future experiment for that causal claim would be a matched online RL rerun, which has **not** been performed.
 
@@ -155,7 +163,7 @@ The most important distinction is **selection compute**. The `Q_W` latent critic
 
 ### E / H1b: “Better intermediate representation” was not demonstrated
 
-A more developed k6 prefix changed the learned outcome at fixed k6 by just **+.007 pp** final reward, with an interval crossing zero, and did not establish better reward-label efficiency. The audit found an important confound: the feature intervention changed **both the actor inputs and the learned command critic `Q_W` inputs**, not just the actor representation. Training and replay could then evolve differently.
+A more developed k6 prefix changed learned outcome at fixed k6 by just **+.007 pp** final reward, with an interval crossing zero, and did not establish a practically meaningful improvement in reward-label efficiency. A separately reported **full-curve normalized-area** contrast was **positive but tiny (+.0102 pp; unadjusted paired t interval +.0019 to +.0185 pp; five same-sign differences, exact two-sided sign-flip p=.0625)**. This should not be described as *every* metric being exactly null. The early area and full-curve area use different denominators and windows. The audit found an important confound: the feature intervention changed **both the actor inputs and the learned command critic `Q_W` inputs**, not just the actor representation. Training and replay could then evolve differently.
 
 Accordingly:
 
@@ -169,13 +177,13 @@ The toy's prefixes at k6 remained numerically close to initial noise. A “no ef
 
 Holding actors fixed while changing obstacle geometry and targets shows that different parts of the task break generalization in different ways. **Changing target locations alone** made the k0 actor's learned success zero, while an oracle still attained **50%** overall because at least one changed target group remained reachable. Therefore the transfer failure is not entirely an uncontrollability result.
 
-For k6, targets alone caused a larger learned drop than obstacle dimensions alone in the tested contrasts. Even though route and endpoint physics were deliberately separated, a *trained actor conditioned on goal* can alter its route command as the goal changes. Functional independence in the environment does **not** force independence in the learned policy.
+The changed targets illustrate both mechanisms: **g=.20 is reachable at k0 for every initial seed, but the k0 actor transfers with 0% success**, while **g=.35 is genuinely unreachable at k0**. The pooled 50% ceiling cannot by itself tell us how the actor would perform if only feasible tasks were requested. For k6, targets alone caused a larger learned drop than obstacle dimensions alone in the tested contrasts. Even though route and endpoint physics were deliberately separated, a *trained actor conditioned on goal* can alter its route command as the goal changes. Functional independence in the environment does **not** force independence in the learned policy.
 
 A combined held-out reversal demonstrates task dependence; it does not isolate which modification produced that reversal. The factorial design is useful precisely because it also reports some one-factor controls.
 
 ### H1a: Unit dependence blocks an intrinsic geometry claim
 
-A normalized local route/landing sensitivity ratio slightly improves at k6 (**2.176→2.026**), but when both margins are expressed in equal physical units the ratio goes the other way (**1.601→1.712**). Moreover, both underlying absolute response sensitivities diminish and the toy axes are orthogonal **by construction**.
+The H1a statistic is the **median pointwise singular-value condition number** `κ(J)=σ_max(J)/σ_min(J)` of a **3×2 smooth-margin Jacobian** on a uniform-command probe, not a directional sensitivity ratio or a gradient of binary success. Its duplicated ± landing-margin rows weight the endpoint command column by `√2`. The archived normalized result is **2.176→2.026** (k0→k6); in a **matched smooth numerical calculation**, normalized units give **2.178→2.044**, but **equal physical margin units reverse the ordering: 1.601→1.712**. Moreover, both absolute response norms diminish and the axes are orthogonal **by construction**.
 
 Thus the experiment **does not establish** that intermediate latents inherently have better-conditioned, more meaningful, or more reward-aligned directions. At most it describes **local sensitivities under specified units**. If included as a motivation, latent reward alignment should be framed as an open hypothesis that realistic robotic diffusion policies might test, not as a toy-verified conclusion.
 
@@ -265,10 +273,16 @@ The correct lesson is **to control for effective separation and task-relevant ge
 4. **Endpoint permutation:** The intact and permuted rates are **59.86%** and **59.84%**, respectively, in the relevant paired bank; **840** initially good-landing paths failed safe route, but only **658** had the opposite sign.
 5. **Zero command:** Absolute replacement with `w=0` does not necessarily preserve the unsteered trajectory. Do not use it as a no-op baseline.
 6. **Actor entropy:** .71→19.63% belongs to **post-hoc** actor-only updates on frozen critics; it is not a new online entropy schedule.
-7. **Critic candidate search:** **290 candidates** for both learned critics, versus one actor command; `Q_A` additionally requires final-action decoding. Identical success does not imply similar runtime or identical selected candidates.
+7. **Critic candidate search:** **4,096 total contexts / 2,048 hard**, reused across five model seeds; **290 candidates per context** for both learned critics versus one actor command. `Q_A` requires candidate decoding; the archived *offline harness* decoded every candidate even though QW need not decode solely to rank. Identical success does not imply similar runtime or identical selected candidates.
 8. **Timing predictor provenance:** The midpoint comparator is a *finite stochastic-DDPM sign-regeneration* metric; forward-law label resolution is distinct. Budget caps can make large physical-radius comparisons infeasible.
 9. **Evaluation units:** Learned uncertainty comes primarily from **five training seeds**; thousands of shared test paths are not thousands of independent trained agents. Some exploratory intervals are unadjusted for many comparisons.
 10. **Robot provenance:** Where robotic episode-level logs were unavailable, claims were traceable to archived summaries rather than independently replayed. These toy documents do not imply verified robotic causes.
+11. **C physical-control identity:** Trained centered coefficient-input box `u_k+Hv` **alone**, not native-plus-physical intersection. The archived output-RMS-matched C queue had no completed fits.
+12. **D exploration denominator:** The count **160–202 successful experiences** is a per-training-seed range, not an average; stochastic-versus-deterministic refers to *actor commands*, not the diffusion suffix.
+13. **E full-area exception:** Joint actor/QW feature replacement yields tiny **positive full-curve** normalized area (+.0102 pp) even though final success and early learning do not support a practical benefit.
+14. **H1a measured quantity:** The 3×2 smooth-margin **Jacobian condition number** is unit-dependent, includes duplicate signed landing constraints, and is not a binary reward-gradient measurement.
+15. **GIF provenance:** Drawings are visually consistent but the exact generator, seed pairing and checkpoint were not independently recovered; GIF 04 uses **outcome-selected paths**.
+16. **Chronology:** The one-Gaussian explanation was developed **after** the A/B/C program and should not be presented as a prespecified prediction of robotics.
 
 The independent reviewer judged the headline native k0/k6 oracle-versus-actor comparison reliable **under these qualifiers**, but not an isolated learning-efficiency or robotic mechanism demonstration.
 
@@ -281,10 +295,10 @@ A clear logical order is:
 1. **Begin with a 1D Gaussian and a threshold:** A bounded edit eventually loses the ability to change a requested outcome. *No modes or robot environment required.*
 2. **Keep the same Gaussian but change the objective to hitting a target:** Waiting can help for a far target and hurt for a near target, because the reachable interval shifts and shrinks.
 3. **Add one independent coordinate:** Success now requires a discrete-choice-like constraint **and** a precision constraint. The original eight-segment geometry reduces to these two inequalities.
-4. **Ask whether RL can exploit attainable opportunities:** B's oracle and C's actual actor diverge. D probes exploration, critic ranking and terminal actor selection; E/F test representation and generalization limits.
+4. **Ask whether RL can exploit attainable opportunities:** B's oracle and C's actual actor diverge; C's **primary learning-speed** test is k0 versus near-equal-ceiling k2, while k0 versus k6 is a **secondary final-return** comparison. D probes exploration, critic ranking and terminal actor selection; E/F test representation and generalization limits.
 5. **Only then motivate robotics:** In real frozen diffusion policies, the task may involve route choice, grasp precision, contacts and later closed-loop dynamics. We therefore want to measure *which effects of a bounded intervention are available at each denoising step and how well a learned controller can use them*, not assume an intermediate optimum.
 
-This is a **conceptual teaching order**; it need not pretend the research was historically run in exactly that order.
+This is a **conceptual teaching order, not a preregistered sequence**. The trajectory experiments and their pilot preceded the simpler Gaussian motivation examples; earlier robot observations also informed the redesign. Post-hoc explanatory simplifications can *illustrate mechanisms or refute necessary claims*, but they do not validate an unseen-policy timing predictor.
 
 ### Two paragraphs suitable for a future Motivation (not a claim of robot causation)
 
@@ -308,7 +322,7 @@ A second coordinate makes success depend on both a choice and a precise landing.
 
 **Appendix or supplement:** dense scalar threshold/quantile sweeps, mode-count comparisons, predictor regret tables, many physical-strength conversions, CEM parameter-search trajectories, and F's full factorial. They strengthen the science by ruling out simplifications but should not dominate an introductory motivation.
 
-**Group presentation:** The [four trajectory/distribution GIFs](assets/figures/viz_distribution_sheet.png) and [actual eight-segment animation](assets/gifs/04_example_trajectories_8_segments.gif) are good explanations, but show only *illustrative fixed tasks* and should not substitute for audited nominal population rates.
+**Group presentation:** The [distribution contact sheet](assets/figures/viz_distribution_sheet.png) and [eight-segment path animation](assets/gifs/04_example_trajectories_8_segments.gif) help explain fixed tasks. **GIF 04 shows outcome-selected example paths**, not random paths, and the original checkpoint/seed/generator lineage was **not independently verified**. Do not treat the displayed GIF rates as additional experimental evidence.
 
 ---
 

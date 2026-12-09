@@ -1,7 +1,7 @@
 # CS2243 toy studies — 1. Experimental setups
 
 **Companion documents:** [2. Results](02_RESULTS.md) · [3. Interpretation](03_INTERPRETATION.md)  
-**Scope:** all substantive toy experiment families in the current archives: the original scalar Gaussian-mixture study; standardized, quantile, adaptive, critical-window-predictor and multimodal extensions; the simpler Gaussian motivation study; the trajectory A/B/C study; and its D/E/F, critic-search, post-hoc-actor, geometry, and robustness follow-ups. **No new experiments were run to make these documents.**
+**Scope:** the archived scalar Gaussian-mixture research (including standardized, quantile, adaptive, predictor and multiway controls); the trajectory pilot and exact-score A/B/C experiments; D/E/F, critic-search, post-hoc actor and geometry diagnostics; and the subsequent one-Gaussian simplification. For completeness, we separately index the earlier **Exp14 Stage 0 learned-diffusion positive-control toy**, which used a different sampler and question. Implemented but **unexecuted** experiment queues are not treated as evidence. These documents are a *conceptual explanation*, not the chronological order in which the experiments were conceived. **No new experiments were run to prepare this version.**
 
 ## 0. A common question, and four quantities we must not confuse
 
@@ -14,7 +14,9 @@ The studies distinguish:
 3. **Learned command selection:** Does a controller trained from reward actually choose a successful command? This may be much lower than its ceiling.
 4. **Realized performance:** What happens when that selected command is executed through the frozen sampler, with the actual task-success predicate?
 
-“Oracle” **never** means unconstrained robotic optimality. In these toys it means existence within a *specific bounded two-coordinate command set*. A high oracle rate does not imply that success is easy to discover, that a random command succeeds, or that an actor's critic is accurate.
+“Oracle” **never** means unconstrained robotic optimality. In trajectory Experiment B it is existence within a *specific bounded two-coordinate command set*; in scalar minimum-cost studies an “oracle” can instead select a **time or minimum radius**. The term's reference set is always specified. A high attainable rate does not imply that success is easy to discover, that a random command succeeds, or that an actor's critic is accurate.
+
+**Reading conventions:** `pp` = percentage points; `RMS` = root-mean-square magnitude; `CEM` = cross-entropy method (direct parameter search). Distinguish the true *forward-diffusion marginal* from the distribution produced by a **finite deterministic DDIM prefix**, which need not coincide. A fixed step `k` is not a fixed physical intervention magnitude or a fixed number of robot environment steps.
 
 ### Intervention definitions used across studies
 
@@ -23,11 +25,25 @@ The studies distinguish:
 | **Additive physical/input kick** | Shift the current denoising input by a fixed displacement `h` in its coordinate units. | The same `h` is the same input-space distance at each step, but can require very different *noise-space commands*. |
 | **Additive noise-space kick** | Perturb the sampler's noise coordinate by `w`; at an interior step the corresponding input displacement is typically `h=√(1−a_k)w`. | Equal `w` is **not** equal physical effect at different noise levels. |
 | **Bounded absolute noise replacement** (**native A/B/C**) | Discard the chosen noise estimate and substitute command `w`; retain the previous clean estimate where applicable. | At `k=0` it replaces the initial seed; at later steps it keeps a *partial proposal*. **`w=0` is generally not a no-op.** |
-| **Centered input/physical-displacement box** | Allow a bounded change *around* the current unedited input, rather than replacement. | An actuator-matched control: it can remove most of the nominal intermediate advantage. |
+| **Centered coefficient-input displacement box** | Intervene at the *unedited* current input `u_k` with `u_k + H v`, `v∈[-1,1]^d`, **without** imposing native replacement. | **This alone** is the separate actuator in C's physical-control training runs. “Physical” here describes input-coordinate displacement, not necessarily equal decoded-path RMS or output displacement. |
+| **Native replacement ∩ centered input box** | Require a proposed native-replacement input to **also** satisfy an input-displacement cap relative to `u_k`. | This **intersection arm in B** is different from C's centered-box-only training. The intersection can be empty for a particular prefix. |
+| **Explicit free pass** | Add the unchanged, unedited input as an allowed action. | Different from replacement `w=0`, which generally changes the path. |
 | **Equal final-output displacement** | Allow the same freely chosen output displacement around the *same unedited final output*. | In the scalar Gaussian reference it removes timing differences by construction; it is not native noise replacement. |
 | **Gradient guidance / critic search** | Alternative steering mechanisms mentioned in robotics and follow-up comparisons. | Their budgets and feasible sets are not interchangeable with absolute replacement. |
 
+For `k>0`, the **native replacement** input has the form `c_k + s_k w`, with a retained clean-estimate center `c_k` and the scheduled noise scale `s_k`. The **centered-box** input is `u_k + H v` around the unedited prefix `u_k`. A native-plus-cap arm additionally restricts the input distance between these two expressions; it is not identical to either expression alone. A separate **decoded-path RMS budget** or **final-output budget** is a third notion of strength. Numeric budget values are not interchangeable.
+
 All main Gaussian and trajectory toy samplers are **deterministic**, even where an RL *actor* samples exploratory commands during training. Stochastic actor commands should not be confused with stochastic diffusion/DDPM regeneration diagnostics.
+
+---
+
+## Precursor P0 — Exp14 Stage 0 learned-diffusion control (different model)
+
+**Why:** Before the exact-score Gaussian/trajectory program, check whether a stochastic **critical-window measurement procedure** could distinguish a two-route learned policy from a Gaussian null without being fooled by sample size or sampler mismatch.
+
+**Setup:** Generate noisy **eight-action chunks** of two-dimensional movement along two possible routes through a waypoint, conditioned on an observed 2D position. Train a **small conditional diffusion model** using demonstrations. This is **not** the frozen exact-score model of A/B/C. Evaluate stochastic DDPM regeneration through the **same numerical sampler** for the trained policy and a fitted Gaussian null, tracking a between-versus-within-regeneration resolved fraction and the width of its transition across noise levels. The revised measurement uses **64 noisy points × 16 regenerations**; earlier smaller tests exposed low power and false multi-rise diagnoses.
+
+**Scope boundary:** This precursor tests whether an operational window can be **measured with the chosen stochastic diagnostic**; it does not optimize reward or identify a best steering time. Its measurement-seed checks are not counts of independently trained diffusion policies. See the repository's `scripts/exp14/toy.py`, `exp_14_critical_windows_2026-11-10.md` and `results/exp14/stage0_*`.
 
 ---
 
@@ -53,7 +69,7 @@ Y_a=\sqrt a\,X+\sqrt{1-a}\,\epsilon,\quad \epsilon\sim\mathcal N(0,1).
 
 The **decision** is the sign of the final scalar, not the unobservable component label `B`. Reward is an improvement in positive-sign probability (baseline approximately 50%) after one **directed positive edit**. For each noise seed, the same seed is reused at every tested step to make paired comparisons. Initial noise, true forward marginals, deterministic DDIM prefixes, and stochastic DDPM-based diagnostic paths are **different distributions/procedures**.
 
-**Sampler and intervention.** The original study uses a 100-training-level cosine noise schedule and 8- or 20-input deterministic DDIM samplers; principal radii are `0.02` and `0.10`. For the 20-step sampler the selected training indices are `t=95,90,…,0`, so `k=11` corresponds to training index `t=40`, signal coefficient `a≈0.632516`. Compare (a) fixed physical input displacement and (b) fixed noise kick; cap feasibility separately (`|w|≤1` in some controls). Some supplementary studies analyze clipping, RMS calibration, and larger radii.
+**Sampler and intervention.** The original study uses a 100-training-level cosine noise schedule and 8- or 20-input deterministic DDIM samplers; principal radii are `0.02` and `0.10`. For the 20-step sampler the selected training indices are `t=95,90,…,0`, so `k=11` corresponds to training index `t=40`, signal coefficient `a≈0.632516`. Compare (a) fixed physical input displacement and (b) fixed noise kick; cap feasibility separately (`|w|≤1` in some controls). Some supplementary studies analyze clipping, larger radii, and **matched realized final-action RMS**. To match RMS, first calibrate how much actual final output change the intervention produces; a requested common strength can be **unattainable** under a command cap, which is not the same as zero reward.
 
 **Measurements.** For each step: exact probability gain from a directed kick, empirical paired DDIM sign switches, density near the sign boundary, minimum input/noise displacement to flip a negative sample, and information/commitment proxy measurements. The analytical *forward-law* reference is calculated separately from the actual finite-DDIM map; reported winners must say which one they concern.
 
@@ -130,7 +146,7 @@ Use equally weighted mixtures with **2, 3, 4, 8, or 16 modes** at the vertices o
 - **Fixed between-component variance share** `ρ=0.6` (changes pairwise separation as `M` changes).
 - **Matched clean center separation** `||c_i−c_j||²=3`, achieved by `ρ=3/(2M)` (does not match noisy separation at every level).
 
-An intervention is one fixed shift **toward a requested component center**, either in physical input units `h=0.2/0.5` or noise units `w=0.2/0.5`. The task reward asks whether the final sample's **nearest center** is the requested center, not whether its hidden generating label was guessed correctly. Use exact mixture scores, 20-step DDIM, **65,536** paired scrambled-Sobol initial draws per main configuration, and five additional scrambles for selected comparisons. The analytical *forward-law Bayes label identification accuracy* is a separate separability diagnostic, not the success reward.
+An intervention is one fixed shift **toward a requested component center**, either in physical input units `h=0.2/0.5` or noise units `w=0.2/0.5`. The task reward asks whether the final sample's **nearest center** is the requested center, not whether its hidden generating label was guessed correctly. Use exact mixture scores, 20-step DDIM, **65,536** paired scrambled-Sobol initial draws per main configuration, and **five held-out scrambles for six selected settings only**—not for every discovery optimum. A four-mode low-versus-high separation control and a 32D embedding check help distinguish mode count from separation and irrelevant dimensions. The analytical *forward-law Bayes label identification accuracy* is a separate separability diagnostic, not the success reward.
 
 For an ambient-dimensionality control, embed the 8-mode 7D simplex into 32 dimensions by adding 25 irrelevant Gaussian coordinates, then rotate coordinates; by design this adds no new decision information. This is **not** an experiment with a learned high-dimensional robot policy.
 
@@ -175,7 +191,13 @@ These are **oracle reachability** calculations. They are **not** evidence of suc
 
 ---
 
-## Part III — Two-coordinate trajectory toy, A/B/C
+## Part III — Two-coordinate trajectory toy, pilot and A/B/C
+
+### Pilot: Does the proposed intermediate opportunity survive sampler refinement?
+
+**Why:** Before freezing A/B/C, test whether an apparent intermediate advantage comes only from the initial native actuator's finite-DDIM output boundary. The pilot constructed the **same two-coordinate model and eight-segment path decoder** later used in A/B/C, and checked both exact finite-sampler reachability and cleaner limiting references.
+
+**Controls:** Hold the first and final training-noise levels fixed while comparing `K=8,20,40,96`; test landing goals near the initial-reach boundary (`.29`, `.30`, `.31`, `.35`). Distinguish keeping the final discrete hop (“fixed-tail rank transport”) from the **true clean exact-flow reference**. The pilot was a *go/no-go check* for the redesigned trajectory study, not a separate independent confirmation of its reward peak. Source: `research/toy_experiments/trajectory_pilot/{pilot.py,optima.csv,checks.csv,report.md}`.
 
 ### Shared geometry, frozen model, tasks and sampling
 
@@ -212,9 +234,9 @@ For a prefix, calculate whether any allowable command flips the requested-safe r
 
 Calculate exact population feasibility for native replacement at each `k` by finding reachable interval endpoints for `R` and `E`, intersecting them with the two success conditions, and integrating over the initial normal seeds. Use **independent validation** to select a step and **independent final evaluation** with **4,096 paths per signed task**. The selection criterion was fixed before final evaluation; the key outcome must beat both noisiest and latest endpoints by at least 2 percentage points.
 
-Controls include: random commands; additive kicks; common input-displacement boxes `H=0.25,0.50`; RMS controls; matching a frozen endpoint prior to the goal (a diagnostic); clipping and step-grid refinement; zeroing the retained endpoint center; *permuting* centers between task-matched paths; permitting free pass as a separate arm; varying goal magnitude/tolerance/obstacle geometry; and predicting sustained reward loss from A's critical-window bracket. Do **not** mix the separate **exact population** oracle with a paired **finite evaluation bank** estimate.
+Controls include: random commands; additive kicks; **centered input-displacement boxes alone** `H=0.25,0.50`; **native replacement intersected with those input boxes** (a separate arm); RMS controls (including **failed** matching of the initial native output RMS at later steps); matching a frozen endpoint prior to the goal (a diagnostic); clipping and step-grid refinement; zeroing the retained endpoint center; *permuting* centers between task-matched paths; permitting free pass as a separate arm; varying goal magnitude/tolerance/obstacle geometry; and predicting sustained reward loss from A's critical-window bracket. Do **not** mix the separate **exact population** oracle with a paired **finite evaluation bank** estimate.
 
-**Optional fitted-actor baseline:** A separate cross-entropy-method (CEM) search fits a small 96-parameter actor, with 32 optimization rounds × 32 proposals × 64 rewarded contexts = **65,536 reward queries per fit**, five seeds. It uses binary success *and geometric-violation tie-breaking*, so it is **not** reward-only DSRL and does not have C's training objective.
+**Separate fitted-actor comparator:** A cross-entropy-method (CEM) search fits a 96-parameter actor: 32 optimization rounds × 32 proposals × 64 rewarded contexts = **65,536 reward queries per fit**. The completed archive has **350 fits** over schedules, steps, arms and tolerances; selected nominal comparisons use **five seeds per cell**. It uses binary success *and geometric-violation tie-breaking*, so it is **not** reward-only DSRL and does not have C's objective or budget. Its achieved reward is a lower bound on the feasible-set ceiling, not another oracle.
 
 ### C. Reward-only DSRL learnability
 
@@ -222,7 +244,7 @@ Controls include: random commands; additive kicks; common input-displacement box
 
 Freeze four intervention steps **`k∈{0,2,6,11}`**. Train independent terminal-reward controllers with the **same initial noise and task features available to the actor and noise-space critic at every step**, using a bounded squashed-Gaussian actor, executed-action critics, distilled command/noise critics, replay, and automatic entropy tuning. The executed-action critic sees final action coefficients and task; the actor chooses **one command** per context for evaluation.
 
-Every full run has **32,768 fresh terminal binary reward labels** (including a 1,024-label warm-up) and **31,744 updates per optimizer**. Each step uses **five independent training seeds**; final evaluation and initial noises are paired across steps. The *prespecified primary learning-speed comparison* is `k=0` versus `k=2`; `k=6/11` are secondary mechanistic comparisons. Record final reward, reward versus label count, first **two-checkpoint-confirmed** threshold crossing, area under the early learning curve, oracle shortfall, and physical-budget controls. Additional controls use two gradient updates per new label over 65,536 labels and remove irrelevant seed observation at k0.
+Every full run has **32,768 fresh terminal binary reward labels** (including a 1,024-label warm-up) and **31,744 updates per optimizer**. Each step uses **five independent training seeds**; final evaluation and initial noises are paired across steps. The *prespecified primary learning-speed comparison* is `k=0` versus `k=2`; `k=6/11` are secondary mechanistic comparisons. Record final reward, reward versus label count, first **two-checkpoint-confirmed** threshold crossing, **area through the first 16,384 labels divided by 16,384** (not an area through the full 65,536-label run), oracle shortfall, and separate centered-input-box training controls. The centered-box **physical-control learners use `u_k + H v` alone**, not native replacement intersected with that box. The planned matched-output-RMS C job queue contains **no completed runs**; it cannot support a strength-matched learning conclusion. Additional controls use two gradient updates per new label over 65,536 labels and remove irrelevant seed observation at k0.
 
 **Training evidence is distinct from B's oracle.** The actor receives observed **binary rewards**, not B's optimal commands or analytic feasibility labels. Evaluation trajectories are not independent training replications.
 
@@ -238,11 +260,11 @@ Every full run has **32,768 fresh terminal binary reward labels** (including a 1
 
 1. **Baseline diagnostics:** Count successful online hard-target labels; re-run actors on previously successful contexts; test whether learned action and command critics rank known success/failure pairs; inspect command magnitudes and gradients toward the feasible command region.
 2. **2×2 data-collection/replay experiment:** Cross ordinary vs **task-signed directed exploration** (one quarter of hard proposals sampled from a known favorable command corner) with ordinary vs hard-outcome-stratified replay **for the executed-action critic only**. Keep one executed reward query and one update per post-warm chunk; record extra *unexecuted* proposals separately. Five seeds per arm.
-3. **Critic selection diagnostic:** On a common **4,096-context** evaluation bank, offer each critic the **same 17×17 command grid plus its own one-shot actor command** (290 candidates). Select using either the *learned command-space critic* `Q_W` (no candidate denoising at ranking time) or the *learned clean-action critic* `Q_A` (requires deterministic suffix decoding for every candidate). Compare with hindsight best **within that candidate bank**, offline using true success. This is deliberately **not** a compute-matched actor benchmark.
+3. **Critic selection diagnostic:** Evaluate **4,096 contexts total**, generated as **512 for each of eight signed tasks**, including **2,048 hard-target contexts**. The **same context bank is reused across five trained seeds**—these are not five independent context banks. For each context, propose the **17×17 fixed grid (with grid extremes `±.99999`) plus the actor's one-shot command**: **290 candidates**. Rank them using either `Q_W`, the learned command-space critic, or `Q_A`, the learned clean-action critic, and compare to the offline hindsight best *within that same finite bank*. In a deployable `Q_W` ranking pipeline candidates need not be suffix-decoded just to rank; **the archived offline evaluation harness still decoded all candidates** to evaluate `Q_A` and actual outcomes. This is deliberately **not** an equal-decode or equal-compute comparison with the one-shot actor.
 4. **Actor-only continuation:** Freeze terminal critics, do **2,048 extra actor updates with no new reward labels**, and inspect whether an actor can learn to choose commands its critic already values. Compare with a privileged smooth-geometry witness, identified as non-reward-only.
 5. **Matched post-hoc entropy comparison:** Starting from the saved terminal critics, use the **same stochastic reparameterized actor-update procedure and minibatch/random-innovation streams**, varying only retention versus removal of the terminal entropy coefficient. This isolates a *post-hoc objective difference*, **not** whether turning off entropy during online exploration helps.
 
-### E. Are intermediate features better observations for learning?
+### E / H1b. Are intermediate features better observations for learning?
 
 **Research question:** Does observing a more denoised representation improve reward-only steering learning when action time is held fixed?
 
@@ -260,17 +282,17 @@ Evaluate the **original, unretrained actors** across all **24 factorial combinat
 
 **Research question:** Do intermediate latents have more favorably aligned sensitivities for route clearance and endpoint precision?
 
-Evaluate derivatives of smooth route and landing margins with respect to the bounded two-coordinate replacement command, using archived local Jacobians and independent audit calculations. Compare an originally normalized margin convention (`.35/.10`) against **equal physical margin units**. The geometry is separable: route and endpoint coordinate directions are *built in*; this is **not** a test of learned semantic disentanglement. Report absolute sensitivities and dimensionless ratios separately.
+Evaluate derivatives of **three smooth task margins** (one route and two oppositely signed landing margins) with respect to the two bounded replacement commands. The reported summary is the **median, over feasible nonsingular probe points under uniform command draws, of the pointwise Jacobian condition number** `κ(J)=σ_max(J)/σ_min(J)` for a **3×2 margin-by-command Jacobian**. It is **not** a signed route-versus-landing sensitivity ratio or a gradient of binary reward. Both landing rows enter with opposite signs, producing a `√2` weight on the endpoint column. Compare the archived normalized margin scaling with an **independent smooth calculation in the same scaling**, then repeat with **equal physical margin units**. The route/endpoint directions are *built in*, not learned semantic directions; also report declining absolute norms.
 
 ### G9. Gaussian-to-trajectory equivalence and illustration set
 
-The newer Gaussian-motivation study reduces A/B/C to a **scalar Gaussian threshold**, a **scalar Gaussian landing band**, and **two independent coefficients** for joint choice-and-precision. For the nominal reward, this reduction is **exact**—not a new independently trained diffusion model. Figures and GIFs of the same frozen and steered noise samples can help explain what the equations mean; the animation sample proportions are **task-specific illustrations**, not the aggregate C study.
+The newer Gaussian-motivation study reduces A/B/C to a **scalar Gaussian threshold**, a **scalar Gaussian landing band**, and **two independent coefficients** for joint choice-and-precision. For the nominal reward, this reduction is **exact**—not a new independently trained diffusion model. Figures and GIFs can help explain the equations, but the animation sample proportions are **task-specific displayed annotations**, not independently reverified aggregate C-study rates. The research auditor checked first/last frames visually but **could not establish the exact generation script, seed pairing or checkpoint provenance from the inspected research tree**. Treat these animations as **illustrations**, not numerical evidence. The 2D density contours in `g10` show the **clean prior**, not a finite-DDIM output histogram.
 
 ![Overview of frozen, learned and oracle toy distributions](assets/figures/viz_distribution_sheet.png)
 
 **Animated example — actual eight-segment path geometry:**
 
-![Eight connected path segments: frozen, learned and oracle-steered examples](assets/gifs/04_example_trajectories_8_segments.gif)
+![Eight connected path segments: outcome-selected frozen, learned and oracle-steered illustrations—not random trajectories](assets/gifs/04_example_trajectories_8_segments.gif)
 
 - [Easy target: frozen versus learned GIF](assets/gifs/01_easy_frozen_vs_learned.gif)
 - [Hard target: frozen versus learned GIF](assets/gifs/02_hard_frozen_vs_learned.gif)
@@ -281,14 +303,16 @@ The newer Gaussian-motivation study reduces A/B/C to a **scalar Gaussian thresho
 
 ## Provenance and reproducibility guide
 
-These descriptions were checked against the archived **original study reports and code**, not inferred solely from the final paper:
+The source paths below are **repository-relative references** to locate in `research/` (and selected repository-root locations). They are **not files included in this ZIP**. The **2026-12-09 independent verification** inspected code, saved tables and some raw outcomes but did **not** rerun every stochastic fit. For this updated edition, the original review archive is `toy_research_review.zip`.
 
-- Original scalar study: `toy_experiments/mixture/{README.md,config.json,src/*.py,results/*.csv}` (the `toy_experiments(5).zip` archive).
-- Standardized and quantile extensions: `standardized_mixture_sweep/{README.md,*.csv}` and `CS2243_Separation_Multimodal_Overleaf/{main_detailed.tex,sections/multimodal_separability.tex,data/,analysis_scripts/}`.
-- Simple Gaussian study: `gaussian_motivation/{REPORT.md,DERIVATIONS.md,REVIEW_NOTES.md,FIGURES/,scripts/}`.
-- Trajectory: `critical_window_abc/{shared/SPEC.md,REPORT.md,experiment_a/,experiment_b/,experiment_c/}`.
-- Follow-ups: `critical_window_abc/followup/{REPORT.md,d/,e/,f/,critic_search.csv,review/}`.
+- Earlier learned toy: `scripts/exp14/toy.py`, `exp_14_critical_windows_2026-11-10.md`, `results/exp14/stage0_gate3_P64_g8/`, `results/exp14/stage0_power2/`.
+- Original scalar study: `research/toy_experiments/mixture/{README.md,config.json,src/,results/}`.
+- Standardized, multiway and quantile controls: `research/notes/analysis_scripts/`, `research/notes/data/` (notably `standardized_sweep/run_sweep.py`, `multimodal_exact_score_sweep.py`, and `multimodal_replication.csv`); supplementary `research/toy_experiments/mixture/` analyses.
+- Simpler Gaussian analysis (developed **after** A/B/C): `research/gaussian_motivation/{REPORT.md,DERIVATIONS.md,REVIEW_NOTES.md,FIGURES/,scripts/}`.
+- Pilot: `research/toy_experiments/trajectory_pilot/{report.md,pilot.py,optima.csv,checks.csv}`.
+- Trajectory: `research/toy_experiments/critical_window_abc/{shared/SPEC.md,REPORT.md,experiment_a/,experiment_b/,experiment_c/}`; specifically `experiment_c/group_summaries.csv`, `experiment_a/results/calibrated_authority.csv`, `experiment_b/rms.csv` and `experiment_b/cem/summary.csv`.
+- Follow-ups: `research/toy_experiments/critical_window_abc/followup/{REPORT.md,d/,e/,f/,critic_search.csv,critic_search.py,review/}`; `experiment_c/diagnostics.py` and `experiment_c/mechanism_diagnostics.csv` for H1a.
 - Independent cross-checks: `research_audit/{INDEPENDENT_AUDIT.md,CLAIM_VERIFICATION.md,FINAL_VERDICT.md}`, plus the **audit-corrected** Motivation archive's `CLAIM_AUDIT.md`.
-- Explanatory GIFs: archived `CS2243_Toy_Distribution_GIFs` plotting code/checkpoint; **not** additional training replicates.
+- Explanatory GIFs: bundled `assets/gifs/`; the alleged generator/checkpoint/seed manifest was **not located by the independent reviewer**, so they have only visual/illustrative provenance, not independently validated sample rates.
 
 The three Markdown files are self-contained explanations with locally included figures and GIFs. They do not bundle the full experimental repository, trained actor archives or 160-MB A/B/C source archive; path references above identify where to go for exact reproduction and raw seeds.
