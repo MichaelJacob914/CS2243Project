@@ -197,7 +197,11 @@ def resolve_xt_inputs(steer):
     if mode == "auto":
         mode = "none" if steer.mode == "fixed" and steer.k == 0 and not kick else "actor_noise_critic"
     assert mode in ("none", "actor_noise_critic", "all"), mode
-    assert mode != "none" or (steer.mode == "fixed" and steer.k == 0), "xT_inputs=none requires fixed k=0"
+    # steer.xT_blind (default off, set with +steer.xT_blind=true): allow none at a fixed k > 0, where x_T still
+    # shapes the action but the agent cannot see it. Control for "does step k help because the agent sees x_T?"
+    blind = steer.mode == "fixed" and bool(steer.get("xT_blind", False))
+    assert mode != "none" or (steer.mode == "fixed" and steer.k == 0) or blind, \
+        "xT_inputs=none requires fixed k=0 (or +steer.xT_blind=true)"
     assert mode != "none" or not kick, "xT_inputs=none is invalid with steer.param=kick (the action depends on x_T)"
     return mode
 
@@ -628,6 +632,8 @@ def main(cfg):
         common["actor_log_std_init"] = float(cfg.steer.actor_log_std_init)
     if cfg.steer.mode == "fixed":
         assert 0 <= cfg.steer.k < steered.K, (cfg.steer.k, steered.K)
+        if cfg.steer.get("xT_blind", False):  # only passed when set, so the default call is unchanged
+            common["allow_blind_xt"] = True
         model = DSRLFixedK(SteerSACPolicy, env, k=cfg.steer.k, **common)
     elif cfg.steer.mode == "residual":
         # same SAC hyperparameters/networks as DSRL; no noise critic, no sampler in the updates

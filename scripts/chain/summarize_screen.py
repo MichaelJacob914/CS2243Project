@@ -57,6 +57,23 @@ def summarize(task, d):
             e["vs_residual_at_matched_shift"] = adv
         out["steps"][str(k)] = e
 
+    # The same comparison at matched off-distribution share (out_frac of the same (k, c) cell). Matched shift alone
+    # favours in-chain noise because the remaining denoising pulls the chunk back toward the policy's samples.
+    st_key = {(int(r["k"]), r["c"]): r for r in st}
+    res_out = sorted((st_key[(K, r["c"])]["out_frac"], r["success"]) for r in res if (K, r["c"]) in st_key)
+    ro_x, ro_y = np.array([a for a, _ in res_out]), np.array([b for _, b in res_out])
+    for k in map(int, out["steps"]):
+        if k >= K:
+            continue
+        adv = []
+        for r in ro:
+            if r["mode"] == "box" and int(r["k"]) == k and (k, r["c"]) in st_key:
+                o = st_key[(k, r["c"])]["out_frac"]
+                if len(ro_x) >= 2 and ro_x[0] <= o <= ro_x[-1]:
+                    adv.append({"c": r["c"], "out_frac": round(o, 3), "success": r["success"],
+                                "residual_success_at_out_frac": round(float(np.interp(o, ro_x, ro_y)), 3)})
+        out["steps"][str(k)]["vs_residual_at_matched_out_frac"] = adv
+
     late = [k for k in map(int, out["steps"]) if K / 2 <= k < K]
     reach_late = max((out["steps"][str(k)]["max_out_frac"] for k in late), default=0.0)
     gains = [a["success"] - a["residual_success_at_shift"] for k in late
@@ -65,12 +82,18 @@ def summarize(task, d):
     out["late_max_out_frac"] = round(reach_late, 3)
     out["residual_max_out_frac"] = round(out["steps"][str(K)]["max_out_frac"], 3)
     out["late_best_gain_over_residual_at_matched_shift"] = round(max(gains), 3) if gains else None
+    gains_o = [a["success"] - a["residual_success_at_out_frac"] for k in late
+               for a in out["steps"][str(k)].get("vs_residual_at_matched_out_frac", [])]
+    out["late_best_gain_over_residual_at_matched_out_frac"] = round(max(gains_o), 3) if gains_o else None
     if reach_late < REACH:
         out["verdict"] = "erased: in-chain noise at late steps does not leave the base policy's sample cloud"
+    elif gains_o and max(gains_o) >= 0.05:
+        out["verdict"] = "late in-chain steering keeps more success than a raw residual at the same off-distribution share"
     elif gains and max(gains) >= 0.05:
-        out["verdict"] = "late in-chain steering reaches outside the cloud and keeps more success than a raw residual"
+        out["verdict"] = ("late in-chain noise keeps more success than a residual at the same displacement only because it "
+                          "stays closer to the policy's own samples; at the same off-distribution share it is no better")
     else:
-        out["verdict"] = "late in-chain steering reaches outside the cloud but is no better than a raw residual under random noise"
+        out["verdict"] = "late in-chain steering is no better than a raw residual under random noise"
     return out, st, ro
 
 
@@ -120,7 +143,8 @@ def main(d):
         plot(task, st, ro, out["K"], out["base_success"], os.path.join(d, f"screen_{task}.png"))
         print(f"{task}: base {out['base_success']:.3f}; late steps {out['late_steps']} max out_frac {out['late_max_out_frac']} "
               f"(residual {out['residual_max_out_frac']}); best gain over residual at matched shift "
-              f"{out['late_best_gain_over_residual_at_matched_shift']}\n  VERDICT: {out['verdict']}")
+              f"{out['late_best_gain_over_residual_at_matched_shift']}; at matched off-distribution share "
+              f"{out['late_best_gain_over_residual_at_matched_out_frac']}\n  VERDICT: {out['verdict']}")
     if not summary:
         return 1
     json.dump(summary, open(os.path.join(d, "summary.json"), "w"), indent=1)

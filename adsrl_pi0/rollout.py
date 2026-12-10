@@ -25,6 +25,7 @@ class Episode:
     a_minus_base: list = field(default_factory=list)
     steps: int = 0
     success: bool = False
+    task: int = -1  # task id of the env it ran on (multi-task runs; -1 = single-task)
 
     def transitions(self, discount_chunk: float):
         n = len(self.w)
@@ -92,8 +93,12 @@ def agent_obs(o, x_T, a_base=None):
 
 def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.random.Generator,
                  compare_base: bool = False, noise_dim: int = 32, xt_full: bool = False,
-                 w_layout: str = "tiled", n_modes: int = 3, obs_extra: str = "xt", feature_k: int = 0):
+                 w_layout: str = "tiled", n_modes: int = 3, obs_extra: str = "xt", feature_k: int = 0,
+                 tasks=None):
     """Runs len(init_indices) episodes on `venv` (continuous refill of free env slots).
+
+    tasks: None (every env runs the same task) or one task id per episode: episode i then runs on an env whose
+    `venv.task_ids` entry is tasks[i] (queue order within a task is kept); envs of other tasks stay idle.
 
     act_fn(obs_batch dict of stacked arrays) -> (k (B,), w (B,32) or (B,H,32), probs (B,K) or None).
     compare_base: also sample the unsteered action from the same x_T (one doubled pi0 call: rows [k, w] and
@@ -115,6 +120,13 @@ def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.rando
         raise ValueError(f"unknown obs_extra {obs_extra!r}")
     abase = obs_extra == "abase"
     queue = list(init_indices)
+    qtask = None if tasks is None else [int(t) for t in tasks]
+    if qtask is not None:
+        if len(qtask) != len(queue):
+            raise ValueError(f"{len(qtask)} tasks for {len(queue)} episodes")
+        missing = set(qtask) - set(venv.task_ids)
+        if missing:
+            raise ValueError(f"no env runs task(s) {sorted(missing)} (env tasks: {sorted(set(venv.task_ids))})")
     eps: dict[int, Episode] = {}
     cur: dict[int, dict] = {}
     timing = {"pi0_s": 0.0, "pi0_calls": 0, "feat_s": 0.0, "act_s": 0.0, "env_s": 0.0, "env_steps": 0, "chunks": 0}
@@ -127,15 +139,24 @@ def run_episodes(venv, pi0, init_indices, act_fn, query_freq: int, rng: np.rando
         return f
 
     def start(slots):
-        slots = slots[: len(queue)]
+        if qtask is None:
+            slots = slots[: len(queue)]
+            idx = [queue.pop(0) for _ in slots]
+            tk = [-1] * len(slots)
+        else:  # each free env takes the next queued episode of its own task, if any
+            picked = []
+            for s in slots:
+                j = next((j for j, t in enumerate(qtask) if t == venv.task_ids[s]), None)
+                if j is not None:
+                    picked.append((s, queue.pop(j), qtask.pop(j)))
+            slots, idx, tk = [p[0] for p in picked], [p[1] for p in picked], [p[2] for p in picked]
         if not slots:
             return
-        idx = [queue.pop(0) for _ in slots]
         t0 = time.perf_counter()
         obs = venv.reset(slots, idx)
         timing["env_s"] += time.perf_counter() - t0
-        for s, i, o in zip(slots, idx, obs, strict=True):
-            eps[s] = Episode(init_idx=int(i))
+        for s, i, t, o in zip(slots, idx, tk, obs, strict=True):
+            eps[s] = Episode(init_idx=int(i), task=t)
             cur[s] = o
 
     start(list(range(venv.n)))

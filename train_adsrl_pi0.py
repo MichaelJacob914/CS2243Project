@@ -4,6 +4,11 @@
     python train_adsrl_pi0.py --task_id 3 --steer.mode adaptive --steer.rho 0.5 --total_env_steps 300000
     (same command again resumes from <logdir>/checkpoint if it exists)
 
+Multi-task (one agent, one buffer; the agent gets no task label, only pixels, state and the plan/x_T obs):
+    python train_adsrl_pi0.py --suite libero_90 --task_ids 13 14 28 60 79 82 --heldout_task_ids 12 77 --n_envs 12 ...
+trains on --task_ids (n_envs split evenly) and evaluates every task, including the held-out ones it never trains
+on. eval_summary.csv then holds the mean over the training tasks and eval_tasks.csv one row per task.
+
 Loop (examples/train_utils_sim.py:trajwise_alternating_training_loop, batched over --n_envs):
 collect n_envs episodes (pure Gaussian noise until the first update, as DSRL-pi0), add their chunk transitions,
 then take (#chunks * multi_grad_step) SAC updates once the buffer holds > start_online_updates transitions.
@@ -44,6 +49,8 @@ HORIZON = {"pi0": 50, "pi05": 10}  # action_horizon of pi0_libero / pi05_libero 
 DEFAULT_QUERY_FREQ = {"pi0": 20, "pi05": 5}  # DSRL-pi0's 20 of 50; openpi's LIBERO eval replans pi0.5 every 5 of 10
 CSV_FIELDS = ["env_steps", "grad_steps", "mode", "wall_s", "success", "n_episodes", "mean_ep_len_success",
               "mean_a_minus_base", "k_entropy", "pi_k_entropy", "k_hist", "train_k_hist", "train_success"]
+TASK_CSV_FIELDS = ["env_steps", "grad_steps", "mode", "task_id", "heldout", "success", "n_episodes",
+                   "mean_ep_len_success", "mean_a_minus_base", "wall_s"]  # multi-task runs: one row per task
 
 
 def parse(argv=None):
@@ -54,7 +61,14 @@ def parse(argv=None):
     p.add_argument("--logdir_root", default="/n/netscratch/olveczky_lab/Lab/charleszhang/adsrl_runs/exp7")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--suite", default="libero_10")
-    p.add_argument("--task_id", type=int, required=True)
+    p.add_argument("--task_id", type=int, default=None, help="single-task run (give this or --task_ids)")
+    p.add_argument("--task_ids", type=int, nargs="+", default=None,
+                   help="multi-task run: one agent trained on these tasks of --suite; --n_envs must be a multiple "
+                        "of their number (envs are split evenly)")
+    p.add_argument("--heldout_task_ids", type=int, nargs="*", default=[],
+                   help="multi-task only: tasks the agent is evaluated on but never trained on")
+    p.add_argument("--envs_per_heldout", type=int, default=2,
+                   help="extra env workers per held-out task (used in evals only)")
     p.add_argument("--total_env_steps", type=int, default=300_000)
     p.add_argument("--n_envs", type=int, default=8)
     p.add_argument("--steer.mode", dest="mode", choices=["fixed", "adaptive"], default="fixed")
@@ -103,6 +117,7 @@ def parse(argv=None):
     p.add_argument("--eval_episodes", type=int, default=50, help="episodes of the stochastic eval (main metric)")
     p.add_argument("--eval_det", type=int, default=1,
                    help="also run a deterministic eval (argmax k, mean w) with one episode per init state")
+    p.add_argument("--eval_stoch", type=int, default=1, help="0: skip the stochastic eval (needs --eval_det 1)")
     p.add_argument("--eval_at_start", type=int, default=0)
     p.add_argument("--eval_only", type=int, default=0,
                    help="restore the run's checkpoint, run a stoch and a det eval into eval_final.csv, exit")
@@ -112,6 +127,21 @@ def parse(argv=None):
     p.add_argument("--wandb_project", default="adsrl")
     p.add_argument("--wandb_group", default="exp7_pi0")
     a = p.parse_args(argv)
+    if (a.task_id is None) == (a.task_ids is None):
+        p.error("give exactly one of --task_id (single task) and --task_ids (multi-task)")
+    if a.task_ids is None and a.heldout_task_ids:
+        p.error("--heldout_task_ids needs --task_ids")
+    if a.task_ids is not None:
+        if len(set(a.task_ids)) != len(a.task_ids) or len(set(a.heldout_task_ids)) != len(a.heldout_task_ids):
+            p.error("repeated task id")
+        if set(a.task_ids) & set(a.heldout_task_ids):
+            p.error("a task cannot be both trained on and held out")
+        if a.n_envs % len(a.task_ids):
+            p.error(f"--n_envs {a.n_envs} is not a multiple of the {len(a.task_ids)} training tasks")
+        if a.heldout_task_ids and a.envs_per_heldout < 1:
+            p.error("--envs_per_heldout must be >= 1")
+    if not a.eval_stoch and not a.eval_det:
+        p.error("--eval_stoch 0 needs --eval_det 1")
     if a.query_freq is None:
         a.query_freq = DEFAULT_QUERY_FREQ[a.model]
     if a.query_freq > HORIZON[a.model]:
@@ -132,9 +162,24 @@ def parse(argv=None):
         tag += "_abase" if a.obs_extra == "abase" else ""
         tag += "_kdetach" if a.k_entropy_bias == "detach" else ""
         tag += f"_b{a.action_magnitude:g}" if a.action_magnitude != 1.0 else ""
-        a.name = f"{a.model}_t{a.task_id}_{tag}_s{a.seed}"
+        tid = f"t{a.task_id}"
+        if a.task_ids is not None:
+            tid = "mt" + "-".join(map(str, a.task_ids))
+            tid += ("_ho" + "-".join(map(str, a.heldout_task_ids))) if a.heldout_task_ids else ""
+        a.name = f"{a.model}_{tid}_{tag}_s{a.seed}"
     a.logdir = os.path.join(a.logdir_root, a.name)
     return a
+
+
+def env_tasks(a):
+    """Multi-task runs: (task of each training env, task of every env, tasks to evaluate). The first n_envs envs
+    train (tasks in round-robin order); each held-out task gets envs_per_heldout further envs, used in evals only.
+    Single-task runs: (None, None, None)."""
+    if a.task_ids is None:
+        return None, None, None
+    train = [a.task_ids[i % len(a.task_ids)] for i in range(a.n_envs)]
+    held = [t for t in a.heldout_task_ids for _ in range(a.envs_per_heldout)]
+    return train, train + held, list(a.task_ids) + list(a.heldout_task_ids)
 
 
 def uses_xt_obs(a):
@@ -227,8 +272,11 @@ def eval_init_indices(n_init_states, eval_episodes, deterministic):
 
 
 def run_eval(venv, pi0, agent, act_fn, deterministic, *, seed, eval_index, eval_episodes, query_freq, rollout_kw,
-             train_rng):
+             train_rng, tasks=None):
     """One evaluation (episodes only; logging is done by the caller).
+
+    tasks: None, or the task ids to evaluate (multi-task runs): every task gets the same list of init states, and
+    each returned episode carries its task in `.task`.
 
     Uses its own RNGs, fixed by (seed, eval_index, mode) like DSRL-pi0's PRNGKey(seed + 456): numpy for the x_T
     noise and a JAX key for the agent's (k, w) sampling. The training streams (train_rng, agent rng) are left
@@ -243,9 +291,13 @@ def run_eval(venv, pi0, agent, act_fn, deterministic, *, seed, eval_index, eval_
     saved = agent.get_rng()
     agent.set_rng(jax.random.fold_in(jax.random.fold_in(jax.random.PRNGKey(seed + 456), eval_index),
                                      int(deterministic)))
+    init = eval_init_indices(venv.n_init_states, eval_episodes, deterministic)
+    kw = dict(rollout_kw)
+    if tasks is not None:
+        kw["tasks"] = [t for t in tasks for _ in init]
+        init = init * len(tasks)
     try:
-        eps, _ = run_episodes(venv, pi0, eval_init_indices(venv.n_init_states, eval_episodes, deterministic),
-                              act_fn, query_freq, rng, compare_base=True, **rollout_kw)
+        eps, _ = run_episodes(venv, pi0, init, act_fn, query_freq, rng, compare_base=True, **kw)
     finally:
         agent.set_rng(saved)
     return eps
@@ -319,8 +371,16 @@ def main():
     pi0 = SteeredPi0.load_model(a.model)
     assert pi0.horizon == HORIZON[a.model] and pi0.action_dim == NOISE_DIM, (pi0.horizon, pi0.action_dim)
     print(f"[startup] pi0 loaded at {time.time() - t_start:.0f}s", flush=True)
-    venv = LiberoVecEnv(a.n_envs, a.task_id, suite=a.suite, seed=a.seed, resize_image=a.resize_image)
-    print(f"[startup] {a.n_envs} LIBERO workers up at {time.time() - t_start:.0f}s", flush=True)
+    train_tasks, all_env_tasks, eval_tasks = env_tasks(a)
+    if train_tasks is None:
+        venv = LiberoVecEnv(a.n_envs, a.task_id, suite=a.suite, seed=a.seed, resize_image=a.resize_image)
+    else:
+        venv = LiberoVecEnv(len(all_env_tasks), all_env_tasks, suite=a.suite, seed=a.seed,
+                            resize_image=a.resize_image)
+        assert len(set(venv.n_init_by_task.values())) == 1, f"init-state counts differ: {venv.n_init_by_task}"
+        print("[startup] tasks: " + "; ".join(f"{t}{' (held out)' if t in a.heldout_task_ids else ''}: "
+                                               f"{venv.prompts[t]}" for t in eval_tasks), flush=True)
+    print(f"[startup] {venv.n} LIBERO workers up at {time.time() - t_start:.0f}s", flush=True)
     agent = build_agent(a)
     shapes, dtypes = obs_spec(a)
     obs_keys = list(shapes)
@@ -340,14 +400,15 @@ def main():
             buffer.load(os.path.join(ckpt_dir, "buffer.pkl"))
         step = resume_agent(agent, ckpt_dir, st["grad_steps"])
         print(f"resumed at env_steps={st['env_steps']} grad_steps={st['grad_steps']} (agent ckpt {step})", flush=True)
-        csv_path = os.path.join(a.logdir, "eval_summary.csv")
-        if os.path.exists(csv_path):  # drop eval rows written after the checkpoint
-            rows = list(csv.DictReader(open(csv_path)))
-            keep = [r for r in rows if int(r["env_steps"]) <= st["env_steps"]]
-            with open(csv_path, "w", newline="") as f:
-                wr = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-                wr.writeheader()
-                wr.writerows(keep)
+        for csv_name, fields in [("eval_summary.csv", CSV_FIELDS), ("eval_tasks.csv", TASK_CSV_FIELDS)]:
+            csv_path = os.path.join(a.logdir, csv_name)
+            if os.path.exists(csv_path):  # drop eval rows written after the checkpoint
+                rows = list(csv.DictReader(open(csv_path)))
+                keep = [r for r in rows if int(r["env_steps"]) <= st["env_steps"]]
+                with open(csv_path, "w", newline="") as f:
+                    wr = csv.DictWriter(f, fieldnames=fields)
+                    wr.writeheader()
+                    wr.writerows(keep)
     wall0 = time.time() - st["wall_s"]
 
     def wall():
@@ -372,7 +433,30 @@ def main():
         mode = "det" if deterministic else "stoch"
         eps = run_eval(venv, pi0, agent, act_agent(deterministic), deterministic, seed=a.seed, eval_index=eval_index,
                        eval_episodes=a.eval_episodes, query_freq=a.query_freq, rollout_kw=rollout_kw(a),
-                       train_rng=rng)
+                       train_rng=rng, tasks=eval_tasks)
+        if eval_tasks is not None:  # one row per task; the summary row below is the mean over the training tasks
+            tpath = os.path.join(a.logdir, csv_name.replace("eval_", "eval_tasks_").replace("_summary", ""))
+            new = not os.path.exists(tpath)
+            per_task = {}
+            with open(tpath, "a", newline="") as f:
+                wr = csv.DictWriter(f, fieldnames=TASK_CSV_FIELDS)
+                if new:
+                    wr.writeheader()
+                for t in eval_tasks:
+                    ts = summarize([e for e in eps if e.task == t], NUM_STEPS, a.query_freq)
+                    per_task[t] = ts["success"]
+                    wr.writerow({"env_steps": st["env_steps"], "grad_steps": st["grad_steps"], "mode": mode,
+                                 "task_id": t, "heldout": int(t in a.heldout_task_ids), "wall_s": round(wall(), 1),
+                                 **{k: ts[k] for k in ["success", "n_episodes", "mean_ep_len_success",
+                                                       "mean_a_minus_base"]}})
+            held = [per_task[t] for t in a.heldout_task_ids]
+            print(f"[eval {mode}] per task: " + " ".join(f"{t}{'*' if t in a.heldout_task_ids else ''}="
+                                                          f"{per_task[t]:.2f}" for t in eval_tasks)
+                  + (f" | held-out (*) mean {np.mean(held):.3f}" if held else ""), flush=True)
+            log({f"{'eval' if mode == 'stoch' else 'eval_det'}/task{t}_success": v for t, v in per_task.items()})
+            if held:
+                log({f"{'eval' if mode == 'stoch' else 'eval_det'}/heldout_success": float(np.mean(held))})
+            eps = [e for e in eps if e.task in a.task_ids]
         s = summarize(eps, NUM_STEPS, a.query_freq)
         tc = st["train_k_counts"]
         row = {"env_steps": st["env_steps"], "grad_steps": st["grad_steps"], "mode": mode,
@@ -405,7 +489,8 @@ def main():
     def evaluate(csv_name="eval_summary.csv", eval_index=None):
         """Stochastic eval (main metric, as DSRL-pi0) and, with --eval_det, a deterministic one; one CSV row each."""
         idx = st["n_evals"] if eval_index is None else eval_index
-        evaluate_mode(False, idx, csv_name)
+        if a.eval_stoch:
+            evaluate_mode(False, idx, csv_name)
         if a.eval_det:
             evaluate_mode(True, idx, csv_name)
         if a.mode == "adaptive":
@@ -453,7 +538,7 @@ def main():
         t_round = time.time()
         acting = act_random if st["grad_steps"] == 0 else act_agent(False)
         init = rng.integers(0, venv.n_init_states, a.n_envs)
-        eps, tm = run_episodes(venv, pi0, init, acting, a.query_freq, rng, **rollout_kw(a))
+        eps, tm = run_episodes(venv, pi0, init, acting, a.query_freq, rng, tasks=train_tasks, **rollout_kw(a))
         t_collect = time.time() - t_round
         n_chunks = add_episodes(buffer, eps, a.discount ** a.query_freq, obs_keys)
         for e in eps:

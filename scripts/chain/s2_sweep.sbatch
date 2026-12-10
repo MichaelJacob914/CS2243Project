@@ -3,7 +3,8 @@
 #SBATCH --output=logs/slurm/%x_%j.out
 #SBATCH --error=logs/slurm/%x_%j.out
 #SBATCH --account=hankyang_lab
-#SBATCH --partition=gpu_h200,gpu
+#SBATCH --partition=gpu_h200,gpu,gpu_requeue
+#SBATCH --constraint=h200|h100|a100
 #SBATCH --exclude=holygpu8a12204
 #SBATCH --gres=gpu:1
 #SBATCH --nodes=1

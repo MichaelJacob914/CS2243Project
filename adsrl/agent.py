@@ -473,6 +473,7 @@ class DSRLFixedK(_SteerMixin, DSRL):
         trust_region: Optional[dict] = None,
         actor_zero_init: bool = False,
         actor_log_std_init: Optional[float] = None,
+        allow_blind_xt: bool = False,
         **kwargs,
     ):
         self._init_steer_common(steered_policy, use_tf32, compile_networks, compile_mode, actor_zero_init,
@@ -480,7 +481,8 @@ class DSRLFixedK(_SteerMixin, DSRL):
         self._trust_region_cfg = trust_region
         self.k = int(k)
         xt = (kwargs.get("policy_kwargs") or {}).get("xt_inputs", "all")
-        assert xt != "none" or self.k == 0, "xt_inputs='none' is only valid at fixed k=0"
+        # allow_blind_xt: k > 0 with an agent that cannot see x_T (control run; steer.xT_blind in train_adsrl.py)
+        assert xt != "none" or self.k == 0 or allow_blind_xt, "xt_inputs='none' is only valid at fixed k=0"
         assert xt != "none" or not self.kick, "xt_inputs='none' is invalid with kick (the action depends on x_T)"
         self.last_k = self.k  # for eval logging
         self.last_w: Optional[np.ndarray] = None

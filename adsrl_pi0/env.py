@@ -100,28 +100,37 @@ def _worker(remote, suite: str, task_id: int, resolution: int, resize_image: int
 
 
 class LiberoVecEnv:
-    """n independent LIBERO envs of one task, each in its own process; chunks are executed in the workers.
+    """n independent LIBERO envs, each in its own process; chunks are executed in the workers.
 
+    task_id: one task for every env, or one task id per env (multi-task: env i runs `task_ids[i]`; pass
+    `tasks=` to `adsrl_pi0.rollout.run_episodes` so each episode lands on an env of its task).
     The caller tracks episode bookkeeping (steps used, done flags); see `adsrl_pi0.rollout`.
     """
 
-    def __init__(self, n_envs: int, task_id: int, suite: str = "libero_10", seed: int = 0, resolution: int = 256,
+    def __init__(self, n_envs: int, task_id, suite: str = "libero_10", seed: int = 0, resolution: int = 256,
                  resize_image: int = 64, num_steps_wait: int = 10):
         ctx = mp.get_context("spawn")
         self.n = n_envs
+        self.task_ids = [int(task_id)] * n_envs if np.isscalar(task_id) else [int(t) for t in task_id]
+        if len(self.task_ids) != n_envs:
+            raise ValueError(f"{len(self.task_ids)} task ids for {n_envs} envs")
         self.max_steps = MAX_STEPS[suite]
         self.remotes, self.procs = [], []
         for i in range(n_envs):
             parent, child = ctx.Pipe()
-            p = ctx.Process(target=_worker, args=(child, suite, task_id, resolution, resize_image, seed + 1000 * i,
-                                                  num_steps_wait), daemon=True)
+            p = ctx.Process(target=_worker, args=(child, suite, self.task_ids[i], resolution, resize_image,
+                                                  seed + 1000 * i, num_steps_wait), daemon=True)
             p.start()
             child.close()
             self.remotes.append(parent)
             self.procs.append(p)
-        self.remotes[0].send(("info", None))
-        info = self.remotes[0].recv()
-        self.prompt, self.n_init_states = info["prompt"], info["n_init_states"]
+        first = {t: self.task_ids.index(t) for t in dict.fromkeys(self.task_ids)}  # first env of each task
+        for i in first.values():
+            self.remotes[i].send(("info", None))
+        infos = {t: self._recv(i) for t, i in first.items()}
+        self.prompts = {t: d["prompt"] for t, d in infos.items()}
+        self.n_init_by_task = {t: d["n_init_states"] for t, d in infos.items()}
+        self.prompt, self.n_init_states = self.prompts[self.task_ids[0]], self.n_init_by_task[self.task_ids[0]]
 
     def reset(self, ids, init_idx):
         for i, s in zip(ids, init_idx, strict=True):
