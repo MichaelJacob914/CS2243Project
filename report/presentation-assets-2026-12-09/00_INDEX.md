@@ -69,6 +69,15 @@ Regret = success lost against the best step at the same N (lower is better).
 | charles_no_rl_renoise.png | No RL, no selection: re-noising once at step k; can 42 % → 67 % at k1 | Charles norl_per_k |
 | michael_renoise_vs_select.png | **Headline.** exp29: select gain split into re-noise only (gray) + what the critic adds (shaded) | Michael exp29 summary |
 
+## 8_images: high-dimensional image diffusion contrast (DiT-XL-2-256, K = 20)
+
+| File | Shows | Source |
+|---|---|---|
+| image_authority_vs_robotics.png | **Headline.** Normalized authority vs k/(K-1): DiT-XL-2-256 collapses to 1.2 % latent / 1.7 % pixel at k=19 vs 14–27 % in robotics | exp30 + Charles fig3a_authority |
+| image_redirect_hacking_vs_true.png | **Headline.** Semantic redirect (ResNet-50 proxy vs independent ConvNeXt): intermediate noise opt (k12–16) reaches 31–33 % ConvNeXt (43.8 % top-1) vs 2.9 % at k0 and 0.7 % at k19; mid-late windows beat all-steps 3.5–4.4× | exp30 prod_redirect |
+| image_sr4x_all_methods.png | **Headline.** 4× Super-Resolution (aligned physical likelihood): bounded noise opt peaks at k12 (16.33 dB vs 9.88 at k0, 8.24 at k19); 4-step windows peak at k4–7 (12.74 dB); aligned Best-of-N peaks early (k0 10.93 dB) | exp30 prod_sr4x |
+| image_dual_objective_pareto.png | **Headline.** Dual-objective steering (maximize warmth/contrast while preserving ImageNet class): early k destroys class (10–23 %); late k weakens style; intermediate k (k8 single-step, k4–11 windows) sits on the Pareto frontier | exp30 prod_dual |
+
 ## videos
 
 | File | Shows |
@@ -100,3 +109,12 @@ Regret = success lost against the best step at the same N (lower is better).
 | charles_learning_curves_all_methods.png | Learning curves for every method and task |
 | charles_pi0_tiled_noise.png | DSRL-π0's tiled noise collapses untrained π0 (87 % → 15 %) |
 | charles_compute_summary.png | Final success, AUC and GPU-hours per method |
+
+## 8_images: high-dimensional image diffusion contrast (DiT-XL-2-256, K = 20)
+
+| File | Shows | Source |
+|---|---|---|
+| image_authority_vs_robotics.png | **Headline.** Authority vs k/(K-1): DiT-XL-2-256 (1.2% latent / 1.7% pixel at k19) vs robotics (14–27%) | exp30 + Charles fig3a |
+| image_redirect_hacking_vs_true.png | **Headline.** Semantic redirect (ResNet-50 proxy vs independent ConvNeXt): intermediate k=12–16 noise opt jumps 11× over k0; DPS k10–19 beats all-steps 3.5× | exp30 |
+| image_sr4x_all_methods.png | **Headline.** 4× super-resolution across Best-of-N, guidance, and bounded noise opt (peaks at k=12: 16.33 dB vs 9.88 at k0 and 8.24 at k19) | exp30 |
+| image_dual_objective_pareto.png | **Headline.** Dual-objective steering (warmth/contrast vs keeping ImageNet class intact): crossover & Pareto frontier showing intermediate k sweet spot | exp30 |
