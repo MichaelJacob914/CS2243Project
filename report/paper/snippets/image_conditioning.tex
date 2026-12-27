@@ -1,0 +1,78 @@
+% image_conditioning.tex -- DRAFT (2026-12-26, FINAL at n = 200 per cell). A12 + A13: does steering timing depend
+% on the CONDITIONING -- on whether it exists, and on how hard it pulls? Companion to image_dimension.tex (A11,
+% state dimension), image_stepcount.tex (A10, step count) and image_window_decomposition.tex (A14, model vs task).
+% Source: A12 -- scripts/exp32/a12_conditioning_table.py over the existing adm_* and admu_* benchmark runs.
+%         A13 -- scripts/exp32/run_bench.py --cfg (new), scripts/exp32/slurm/a13_cfg.sbatch, job e32-a13-cfg-ends;
+%         the CFG 4.5 cell is the 512 px cell of A11, same grid and same items, not a re-run.
+% Analysis: scripts/exp32/half_gain_bootstrap.py, group "A13 ... by CFG scale" (item bootstrap, B = 2000, and a
+% PAIRED bootstrap over the shared items). Log: exp_32_image_benchmarks_2026-12-16.md, entries 16:00 .. 21:40.
+% Design: A12 holds the task, the step count and the items fixed and swaps ADM's class-conditional checkpoint for
+% its unconditional one -- conditioning present vs absent. A13 holds the model, the task, the items and the step
+% count fixed and varies only the classifier-free guidance scale -- conditioning weak vs strong. The two together
+% separate "is there conditioning" from "how strongly does it pull", which the literature usually conflates.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{The steering window moves with how hard the conditioning pulls, not with whether it is
+  present.} Left: ADM on three observation-consistency tasks, class-conditional against unconditional, same
+  tasks, same items, same $K$. Right: SD3.5-Medium at $512$ px with PickScore, one checkpoint and one noise
+  schedule, varying only the classifier-free guidance scale. Half-gain $t/T$ is the chain fraction at which
+  best-of-$8$ selection has lost half of its $t=0$ advantage; $K=20$ throughout.}
+  \label{tab:image_conditioning}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lcc@{\hskip 20pt}lccc@{}}
+    \toprule
+    \multicolumn{3}{c}{Conditioning present or absent (ADM)} & \multicolumn{4}{c}{Conditioning strength (SD3.5-M)} \\
+    \cmidrule(lr){1-3}\cmidrule(lr){4-7}
+    Task & Class-cond. & Uncond. & Scale & $n$ & Gain at $t=0$ & Half-gain $t/T$ \\
+    \midrule
+    Box inpainting & $0.279$ & $0.285$ & $1.0$ (none) & $200$ & $+1.30$ & $0.456$ \\
+    $4\times$ super-res. & $0.284$ & $0.286$ & $4.5$ (default) & $200$ & $+0.72$ & $0.427$ \\
+    Deblurring & $0.286$ & $0.286$ & $9.0$ & $200$ & $+0.79$ & $0.218$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% A12 numbers are half-gain t/T; every conditional-vs-unconditional shift is within +-0.03, and the additive fit
+% of A14 independently places the two ADM checkpoints 0.021 apart. CAVEAT recorded in the log and worth one
+% clause in the text: on these three tasks the class label is worth only ~0.07 dB, so A12 is a weak test of
+% "conditioning present" -- it rules out a large effect, not a small one.
+%
+% A13 half-gain 95 % item-bootstrap intervals: [.393,.515] / [.348,.513] / [.088,.255].
+% PAIRED item bootstrap (the cells share items):
+%   CFG 1.0 - CFG 9.0 = +0.238 [+0.166, +0.402]  excludes 0
+%   CFG 4.5 - CFG 9.0 = +0.208 [+0.130, +0.395]  excludes 0
+%   CFG 1.0 - CFG 4.5 = +0.029 [-0.065, +0.126]  CONTAINS 0
+% So the monotonicity is carried by the high end. The honest claim is "strong guidance closes the window early;
+% weak and default guidance do not differ", NOT a smooth trend. Write it that way.
+%
+% Two objections answered in the log (21:20, 21:40), both worth a sentence:
+% (1) Not a headroom artefact. The t = 0 gain is +0.79 at CFG 9.0 against +0.72 at 4.5 -- unchanged; only the
+%     DECAY along the chain moved. At CFG 1.0 the gain is ~1.8x the CFG 4.5 gain at EVERY point of the curve,
+%     i.e. that curve is scaled, not reshaped.
+% (2) It does NOT explain the model offsets of tab:image_window_decomposition. If conditioning strength set the
+%     model offset, unguided ADM would have the latest window of the four models; it has one of the earliest
+%     (offset -0.069 against DiT's +0.137). Do not merge the two stories.
+
+% Proposed text:
+% Conditioning enters the timing question twice, and only one of the two matters. Replacing ADM's
+% class-conditional checkpoint with its unconditional one leaves the window where it was on all three
+% observation-consistency tasks (shifts within $0.03$ of the chain), and the model-and-task decomposition of
+% \cref{tab:image_window_decomposition} independently places the two checkpoints $0.021$ apart. Varying how
+% hard the conditioning pulls does move it: raising SD3.5-Medium's guidance scale from $1.0$ to $9.0$ on the
+% same checkpoint, prompts and items pulls the half-gain point from $0.456$ to $0.218$ of the chain, a paired
+% difference of $0.238$ $[0.166, 0.402]$. The effect is carried by the strong end -- $1.0$ and $4.5$ are
+% indistinguishable -- so we claim that strong guidance closes the window early, not that the window drifts
+% smoothly with the scale. It is not an artefact of how much is left to gain: the advantage available at the
+% first step is the same at both ends ($+0.79$ against $+0.72$), and only its decay along the chain changes.
+
+% ADDED 2026-12-26 after A16: the A13 cells as noise levels (SD3.5, K = 20, shift 3.0 in all three, so the
+% schedule is NOT what moves them):
+%     CFG 1.0   f = 0.456   sigma 0.765   log-SNR -2.36
+%     CFG 4.5   f = 0.427   sigma 0.786   log-SNR -2.60
+%     CFG 9.0   f = 0.218   sigma 0.910   log-SNR -4.62
+% This is the cleanest statement of A13 and the one to put in the text: stronger guidance closes the window at
+% a HIGHER noise level -- the sample is pinned down earlier in noise, not merely earlier in the chain. It also
+% makes A13 and A16 visibly independent: A16 moves where a given sigma falls in the chain, A13 moves which
+% sigma matters. The two effects are measured in the same unit and do not overlap.

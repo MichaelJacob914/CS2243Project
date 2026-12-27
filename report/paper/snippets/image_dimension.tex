@@ -1,0 +1,75 @@
+% image_dimension.tex -- DRAFT (2026-12-25, FINAL at n = 200 per cell). A11: does steering timing depend on the
+% STATE DIMENSION? Companion to image_stepcount.tex (A10, step count) and the A12 conditioning result.
+% Source: scripts/exp32/run_bench.py --res (new), scripts/exp32/slurm/a11_dimension.sbatch, jobs e32-a11-* and
+% e32-a11b-*; analysis scripts/exp32/a11_dimension_table.py and half_gain_bootstrap.py (paired-difference
+% intervals added 12-25); log exp_32_image_benchmarks_2026-12-16.md, entries 06:05 .. 16:35.
+% Design: SD3.5-Medium, one checkpoint, K = 20 rectified-flow Euler, CFG 4.5, the same DrawBench prompts and the
+% same PickScore reward at three generation resolutions. The latent is 16 x (res/8)^2, so 512 / 768 / 1024 px =
+% 65,536 / 147,456 / 262,144 dimensions, a 4x span. The scheduler's timestep shift is held at its 512 px default:
+% SD3's resolution-dependent shifting would move the noise schedule with the dimension and confound exactly what
+% this isolates. Guidance strength is relative (lam = lam_rel sqrt(D)), so the dose is the same fraction of the
+% latent norm at every resolution -- dose-matched by construction. Both 512 and 1024 are inside SD3.5-M's
+% supported range, so neither point asks the model to work outside its training distribution.
+% All three cells are matched: same reduced grid (base, bon-8, guide1 at rel. strength .15), same n = 200. The
+% original full-grid benchmark run at 512 px (n = 100) gives a half-gain fraction of .431 against the matched
+% cell's .427, so dropping the other arms changed nothing.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Neither steering window moves with the state dimension.} SD3.5-Medium with PickScore at three
+  generation resolutions, one checkpoint and one noise schedule; only the dimension of the sampled state changes.
+  Times are chain fractions $t/T$ over $K=20$ steps. The best guidance step, its sign reversal and the point at
+  which selection has lost half its first-step advantage all sit at the same fraction across a $4\times$ change
+  in dimension.}
+  \label{tab:image_dimension}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lccccccc@{}}
+    \toprule
+    & & & \multicolumn{3}{c}{One guidance step} & \multicolumn{2}{c}{Best-of-$8$} \\
+    \cmidrule(lr){4-6}\cmidrule(lr){7-8}
+    Resolution & Latent dim. & $n$ & at $t=0$ & Zero cross. & Best $t/T$ & at $t=0$ & Half-gain $t/T$ \\
+    \midrule
+    $512$ px  & $65{,}536$  & $200$ & $-2.61$ & $0.70$--$0.80$ & $0.90$ & $+0.72 \pm 0.05$ & $0.427$ \\
+    $768$ px  & $147{,}456$ & $200$ & $-2.96$ & $0.70$--$0.80$ & $0.90$ & $+0.72 \pm 0.05$ & $0.427$ \\
+    $1024$ px & $262{,}144$ & $200$ & $-3.10$ & $0.70$--$0.80$ & $0.90$ & $+0.76 \pm 0.05$ & $0.368$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% Peak guidance gain at t/T = 0.90, for the text: +0.94 / +0.93 / +0.90, all +-0.04.
+% Half-gain 95 % item-bootstrap intervals: [.346,.508] / [.379,.484] / [.322,.416].
+% PAIRED item bootstrap of the differences (the cells share items, so this removes their common variance):
+%   768 - 1024 = +0.059 [-0.009, +0.133];  512 - 1024 = +0.058 [-0.038, +0.150];  512 - 768 = -0.001.
+% None clears zero, so the 1024 value is reported as an unresolved hint, never as a shift.
+
+% --- proposed text, for sec:images, after the step-count paragraph ---
+% \paragraph{Dimension moves neither window, nor the value of selection.}
+% The step budget is one way to perturb the chain; the size of the state is the other. We vary it within one model
+% by generating at $512$, $768$ and $1024$ pixels, which takes the sampled latent from $65$k to $262$k dimensions
+% while holding the checkpoint, the noise schedule, the prompts and the reward fixed (\cref{tab:image_dimension}).
+% Guidance does not move: its best step is $t/T=0.90$ at every resolution, it lowers the reward at $t=0$ by
+% $2.6$--$3.1$ at every resolution, and it crosses from harmful to useful between $0.70$ and $0.80$ at every
+% resolution, with peak gains of $+0.94$, $+0.93$ and $+0.90$.
+% Selection does not move either. Its advantage is largest at $t=0$ and decays along the chain, and the point at
+% which half that advantage is gone sits at $0.427$, $0.427$ and $0.368$. A paired item bootstrap puts the
+% largest of those differences at $+0.059$ with a $95\%$ interval of $[-0.009,+0.133]$, so we report no resolved
+% shift over a $4\times$ change in dimension.
+% The magnitude does not move either, which is where our prediction failed: we expected the Best-of-$8$ gain at
+% $t=0$ to shrink at higher dimension, on the argument that eight candidates cover a larger space less well. It
+% is $+0.72$, $+0.72$ and $+0.76$. The reason is that PickScore responds to a low-dimensional property of the
+% image -- what it depicts and roughly how it is arranged -- so the effective search space is set by the reward
+% and not by the state. The same fact explains why the timing is invariant: neither how much search is needed nor
+% when it pays tracks the nominal dimension.
+% Read with the step-count result, a timing prescription stated as a chain fraction survives both perturbations a
+% practitioner is likely to apply: changing how many steps they sample, and changing what size they generate at.
+
+% ADDED 2026-12-26 after A16: the same half-gain points as noise levels (SD3.5, K = 20, shift 3.0, so one
+% schedule throughout -- the dimension test deliberately froze the timestep shift, which is what makes these
+% comparable at all):
+%     512 px   f = 0.427   sigma 0.786   log-SNR -2.60
+%     768 px   f = 0.427   sigma 0.786   log-SNR -2.60
+%    1024 px   f = 0.368   sigma 0.826   log-SNR -3.11
+% The null result is unchanged by the change of unit, as it must be at a fixed schedule: re-expressing is a
+% monotone relabelling of one axis. Quote the sigma column anyway, so this table is in the same unit as the
+% rest of the section once A16's result is adopted.

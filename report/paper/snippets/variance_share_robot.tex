@@ -1,0 +1,39 @@
+% A7 (PAPER-UPGRADE-PLAN-2026-12-23): noise share R^2_noise (eq. sobol_noise) for Fig. variance_summary(a), sec:other_modalities.
+% Source: exp_34_cond_vs_noise_2026-12-16.md (scripts/exp34/cond_vs_noise_{pi05,smolvla}.py, cvn_common.py).
+% Our measurement: c = the task sentence naming each graspable object of the scene (image and state FIXED);
+%   y = executed chunk (first 10 actions x 7 dims, normalized model space); M = 16 shared noises per prompt;
+%   30 initial states (LIBERO-Object tasks 0-9 x inits 0-2). R^2_noise = within-prompt / total = 1 - between share.
+%     pi0.5   (10 flow steps): between share .83 +- .01  ->  R^2_noise = .17
+%     SmolVLA (10 flow steps): between share .47 +- .01  ->  R^2_noise = .53
+%   Vague prompt ("pick up the object and place it in the basket") vs instructed, noise variance ratio:
+%     pi0.5 1.44 +- .09, SmolVLA 1.04 +- .02.
+% Image cross-check (same estimator, exp34 final; c = one of 4 classes per group, y = ConvNeXt-B features of the
+%   image, not latents): DiT-XL/2 R^2_noise CFG 1 / 2 / 4 = .69-.76 / .38-.47 / .22-.29 (random vs near groups);
+%   ADM-256 (no CFG) .71-.74. The draft's DiT value (80%, latents) is near our CFG-1 values; with CFG it falls.
+% PENDING (user): the draft's 1.3% (pi0) / 6.6% (pi0.5) come from Matthias's figure; its conditioning set (we assume
+%   different observations, i.e. images AND prompts vary) is not recorded in our tree. Our numbers vary only the prompt
+%   inside one scene, so Var(y) is smaller and the noise share larger than across observations; they complement, not replace, the draft bars. Proposal:
+%   keep the draft bars, add the two rows below as "prompt only, scene fixed", and state both conditioning sets.
+% Citation key for SmolVLA: use the one vla_setups.tex settles on (none checked here).
+% No GR00T N1.5 value: exp33 ran its prompt swap only (no decomposition). Not run, to keep scope.
+
+% --- proposed bars for Fig. variance_summary(a) (second conditioning set) ---
+%   pi0.5, prompt varies, scene fixed:   17%
+%   SmolVLA, prompt varies, scene fixed: 53%
+
+% --- proposed text, replacing "As shown in ... unconditional models)." in sec:other_modalities ---
+% As shown in \cref{fig:variance_summary}(a), initial noise accounts for only
+% $1.3\%$ and $6.6\%$ of action variance in $\pi_0$ and $\pi_{0.5}$ across
+% observations, versus $80\%$ of latent variance in class-conditioned DiT-XL/2
+% (and $100\%$ in unconditional models).
+% The share depends on what the condition $c$ ranges over and on the policy.
+% Holding the scene image and robot state fixed and varying only which object
+% the instruction names ($30$ LIBERO-Object states, $16$ shared noises), noise
+% explains $17\%$ of the executed chunk's variance for $\pi_{0.5}$ and $53\%$ for
+% SmolVLA, whose first actions depend less on which object is named
+% (image and state are fixed here, so all non-noise variance is the prompt's).
+% A vague instruction (``pick up the object and place it in the basket'') widens
+% $\pi_{0.5}$'s action distribution by $1.44\times$ and lets the noise choose the
+% object, but leaves SmolVLA's unchanged ($1.04\times$): the noise share is a
+% property of the conditioning a model has learned to use, not of the action
+% modality.

@@ -143,3 +143,179 @@ k see x_T and a_base) and k ties k0 (P1), which already points to the inputs, no
   k0 (state only) s1-s5 .04/.00/.04/.00/.00 (mean .02); k8 .26/.04/.32/.14/.20 (mean .19); input-matched k0 (actor
   sees x_T) s2-s4 .06/.04/.08 (mean .06). k8 > state-only k0 in 5 of 5 seeds; k8 > input-matched k0 in 2 of 3
   matched seeds (s3 .32 vs .04, s4 .14 vs .08; s2 .04 vs .06).
+
+## 2026-12-16: adaptive k on LIBERO-PRO (user: "run some adaptive experiments on LiberoPro. Just do one or two tasks")
+Arm: pi0.5 DSRL, exp12 adaptive (K=ad: --steer.mode adaptive --steer.rho 0.5 --hybrid.k_entropy_bias detach), same
+recipe / budget as P1 (400k env steps, eval every 50k, det + stoch), suite libero_object_temp_x0.3.
+Tasks 2 and 9: both have 3-seed fixed-k references (k0, k6, window k7 on t2 / k5 on t9); t2 is the one task where k
+mattered (final det k0 .83, k6 .57, k7 .82), t9 is a tie (k0 .88, k5 .81, k6 .85). Seed 0 first (2 A100s), then
+seeds 1-2 if seed 0 runs cleanly. Hardware: A100 40GB (user 2026-12-16: "roughly 3-4 A100s"); the P1 references ran on
+H100, so wall time differs but env-step budgets and evals are identical.
+Predictions (written before launch):
+- A1: adaptive final det success is within the k0 seed range +-0.10 on both tasks (pi0.5 window = Gaussian null:
+  no step is special, so choosing k cannot beat k0).
+- A2: the learned k distribution (eval k_hist, last eval) puts >50 % of its mass on k <= 3, as on LIBERO-90 #14/28/77
+  (paper Fig. adaptive-t).
+- A3: on t2, adaptive puts < 25 % mass on k >= 6 (the steps that underperformed as fixed arms).
+Falsified if adaptive beats the best fixed arm by > .10 on a task in 2+ seeds, or concentrates on late k.
+- [2026-12-16 19:00] e17-ad-s0 2774022 started 17:37 on kempner_requeue (2 A100s, tasks 2 and 9 interleaved in one log).
+  - At 1.3 h: ~130k of 400k env steps, so the run should finish ~22:00.
+  - Interim evals at ~100k env steps: det .36 / .60, stoch .56 / .62. References are the final (400k) fixed-k values: t2 k0 .83, t9 k0 .88.
+  - The k histogram is still close to uniform (k<=3 holds ~35-45% of the mass). A2 predicts >50% at the end.
+- [2026-12-16 22:15] e17-ad-s0 2774022 COMPLETED at 400k (4.07 h on 2 A100s). Final evals (50 episodes each):
+
+  | | det | stoch | k0 det, 3 seeds | best fixed k det, 3-seed mean |
+  |---|---|---|---|---|
+  | t2 | .86 | .94 | .82 / .86 / .80 | k0 .83, k7 .82 |
+  | t9 | .76 | .78 | .88 / .88 (s0, s1) | k0 .88 |
+
+  - Det curve: t2 .64 .36 .08 .78 .82 .92 .90 .86 at 50k-400k; t9 .60 .60 .72 .70 .86 .76 .80 .76.
+  - The t2 dip at 150k is the same mid-training instability the fixed arms show.
+  - Last-eval det k_hist, k0..k9:
+    - t2: 93 88 105 26 152 75 71 99 49 13. Mass on k<=3 is 40%, on k>=6 30%.
+    - t9: 98 107 59 112 87 95 112 64 65 65. Mass on k<=3 is 43%.
+  - Uniform k would put 40% on k<=3 and 40% on k>=6.
+  - Per-state policy k entropy is 1.44 (t2) / 1.25 (t9), against 2.30 for uniform. So the head picks k per state, yet the
+    marginal over states stays close to uniform.
+  - A1: holds on t2. On t9 it misses by .02 on the low side (.76 vs .78), about a third of one standard error (SE ~.06
+    at n=50).
+  - A2: FAILS. Neither task puts >50% on k<=3; the distribution stays near uniform. This differs from LIBERO-90, where
+    mass moved early.
+  - A3: FAILS narrowly. t2 puts 30% on k>=6, but k9 (the worst fixed arm, .16) is the least chosen step (1.7%).
+  - Falsification criterion (adaptive beats the best fixed arm by >.10): not met.
+  - Read: on LIBERO-PRO pi0.5, adaptive k = k0 performance with no learned timing preference, consistent with the
+    Gaussian-null window (exp34: the pi0.5 prompt is decided only in the last 2 flow steps, and the noise until k7).
+  - Seed 1 submitted: e17-ad-s1 3045713 (requeue, 2 A100s, 5 h). Seed 2 follows when GPUs allow.
+- [2026-12-17 02:00] 3045713 sat pending for 4 h.
+  - Cause: its gres was pinned to nvidia_a100-sxm4-40gb, and kempner_requeue has only ~18 A100-40GB nodes, nearly all
+    allocated. Other requeue jobs asking for any GPU were starting.
+  - The site submit plugin refuses an in-place gres change, so I cancelled the pending job (nothing had run) and
+    resubmitted it as e17-ad-s1 3086134 with --gres=gpu:2 --constraint "cc9.0|cc8.0" (H100 / H200 / A100).
+  - GPU type does not change the protocol: env-step budget and evals are identical, and the fixed-k references ran on
+    H100.
+- [2026-12-17 03:45] Seed 1 runs as two 1-GPU requeue jobs, e17-ad-s1-t2 3086452 and e17-ad-s1-t9 3086458, started
+  01:47 / 01:51 on H100/H200. They run ~2x faster than seed 0 on A100: 400k env steps in ~2.2 h.
+  - t9 was PREEMPTED at 03:26 at ~300k env steps and requeued. It resumes from its 300k checkpoint; Slurm estimates the
+    restart at 08:40.
+  - Det evals so far:
+    - t2: .66 (200k), .88 (350k);
+    - t9: .78 (100k), .90 (150k), .80 (300k).
+- [2026-12-17 04:15] e17-ad-s1-t2 finished (400k, 2.3 h on H100).
+  - Final det .82; k0 det over 3 seeds .80-.86.
+  - Adaptive t2 is now s0 .86, s1 .82, against k0 mean .83: A1 holds on t2 in 2 seeds.
+  - Last det k_hist: 80 80 97 123 109 91 94 100 40 38. Mass on k<=3 is 45% (A2 fails again); on k>=6 32% (A3 fails
+    again). As in seed 0, k8-k9 are chosen least (9%).
+  - t9 seed 1 resumed 04:06 from its checkpoint.
+  - Seed 2 t2 submitted: e17-ad-s2-t2 3111289 (requeue, 1 GPU). t9 seed 2 waits for a free slot (cap 4).
+- [2026-12-17 09:45] Requeue preemptions are frequent, and kempner_requeue has GraceTime=0, so no signal arrives before
+  the kill.
+  - Checkpoints were written only at evals (every 50k env steps), so seed-1 t9 lost its progress past 300k four times.
+  - Added `--ckpt_every` to train_adsrl_pi0.py: extra checkpoints between evals, default 0 = unchanged behaviour. It does
+    not change training, the RNG stream or the eval schedule.
+  - Requeue e17 jobs now pass EXTRA=--ckpt_every=10000 (~3 min on H100, ~4 s per save).
+  - Resubmitted pending e17-ad-s2-t9 as 3169022 with it. s1-t9 3086458 and s2-t2 3111289 had just restarted without
+    it; they get it on resubmission if preempted again.
+- [2026-12-17 12:10] Seed 1 t9 and seed 2 t2 finished.
+
+  | task | adaptive det, by seed | k0 det, by seed |
+  |---|---|---|
+  | t2 | s0 .86, s1 .82, s2 .86 (mean .85) | .82 / .86 / .80 (mean .83) |
+  | t9 | s0 .76, s1 .80, s2 running | .88 / .88 (mean .88) |
+
+  Last det k_hist (k0..k9):
+  - t2 s2: 134 115 109 81 105 47 97 40 40 49. Mass on k<=3 is 54% (A2 holds for this seed); on k>=6 28%.
+  - t9 s1: 73 108 120 121 118 42 42 49 119 47. Mass on k<=3 is 50%.
+
+  - A1 holds on t2 in all 3 seeds.
+  - On t9, adaptive is .08-.12 below k0 in 2 seeds; A1 sits at its edge there.
+  - The mass on early steps grows a little across seeds but stays near uniform.
+- [2026-12-17 12:38] Requeue was backlogged: Slurm's start estimate for 1 GPU was 02:00 tomorrow, and s2-t9 was
+  preempted again at 174k. So s2-t9 moved to kempner, per the user's rule ("occasional move to kempner when we are
+  backlogged").
+  - Slurm refused a partition update of the pending job ("must request a gpu" plugin), so the pending 3169022 was
+    cancelled and resubmitted as 3207889 (kempner, A100, same RUNS / ckpt_every).
+  - It started at once and resumed from the 164k checkpoint.
+- [2026-12-17 15:05] Seed 2 t9 finished on kempner (3207889; final eval at 401k): det .78, stoch .74.
+  - Final det k_hist: 96 56 86 128 180 28 132 37 45 74.
+    - Mass on k<=3 is 42%, so A2 fails.
+    - Mass on k>=6 is 33%, so A3 fails.
+    - k5 is chosen least (3%). The mode is k4 (21%).
+  - **Final, 3 seeds (deterministic success at 400k, n = 50 init states each):**
+
+    | task | adaptive s0 / s1 / s2 | adaptive mean | k0 mean (seeds) | adaptive - k0 |
+    |---|---|---|---|---|
+    | t2 | .86 / .82 / .86 | .85 | .83 (3) | +.02 |
+    | t9 | .76 / .80 / .78 | .78 | .88 (2) | -.10 |
+
+  - A1 (within the k0 seed range +-.10):
+    - holds on t2 in all seeds;
+    - on t9, s2 sits exactly at the edge (.78), s1 is inside and s0 misses by .02.
+    - Read: adaptive k never beats k0 on pi0.5 / LIBERO-PRO; on t9 it costs ~.10.
+  - A2 (>50% of the k mass on k<=3) holds in 1 of 6 runs (t2 s2, 54%).
+  - A3 fails in all 6 runs.
+  - The learned k distribution stays near uniform. This matches the fixed-k null: no step is special for pi0.5 here,
+    so the agent has no gradient toward any k.
+  - e17 adaptive is complete. No more seeds are needed: the claim (adaptive = k0 within noise, k distribution near
+    uniform under a null window) does not hinge on a gap near seed noise.
+- [2026-12-17 16:25] User: "Have we been training any adaptive DSRL models on LiberoPro? This should also be something
+  I want to do sooner than later".
+  - Done so far: x0.3 tasks 2 and 9, 3 seeds (table above).
+  - Extension to a harder, long-horizon cell with real headroom: libero_10_swap task 1 (pi0.5 base .24, screen at
+    qf10). Adaptive k and its matched k0 reference, seed 0, 400k env steps.
+    - Jobs: e17-ad-L10s1, e17-k0-L10s1; requeue, 1 GPU each, ckpt_every 10k.
+  - Prediction (pi0.5 window = null, as on x0.3):
+    - A1': adaptive final det success within +-.10 of k0.
+    - A2': the k distribution stays near uniform (< 50 % of the mass on k <= 3).
+    - It fails if adaptive beats k0 by more than .10, which would be the first sign of a step advantage for pi0.5 on
+      a long-horizon task.
+- [2026-12-17 22:30] L10-swap task 1, interim evals (both runs preempted and resumed several times on requeue):
+
+  | env_steps | k0 stoch / det | adaptive stoch / det |
+  |---|---|---|
+  | 0 | .30 / .30 | .36 / .34 |
+  | ~50k | .06 / .08 | .26 / .26 |
+  | ~100k | .42 and .28 / .32 (evaluated twice across a resume) | .26 / .24 |
+  | ~150k | .22 / .20 | .44 / .36 |
+  | ~200k | .16 / - | .34 / .20 |
+  | ~250k | - | .12 / .14 |
+
+  - Neither run is learning yet. The curves are noisy around the base rate (~.3).
+  - Adaptive k mass stays near uniform with a lean to early steps (k0-k1 ~ 35 %).
+- [2026-12-17 23:35] L10-swap t1 interim:
+  - Adaptive at 352k: stochastic .22, deterministic .28. k_hist still near uniform, with k0 the largest.
+  - k0 at 305k: stochastic .22, deterministic .20.
+  - Both are still at or below the starting rate (~.30). The runs continue to 400k.
+- [2026-12-17 23:57] e17-ad-L10s1 COMPLETED at 404k: stochastic .20, deterministic .20.
+  - The k_hist leans to k0 (det: 511 / 297 / 360 / 185 / 245 / 124 / 148 / 188 / 251 / 119) but is broad.
+  - The k0 arm is still running (deterministic .20 at 305k).
+  - Neither arm learns on L10-swap t1: both sit below the ~.30 start. This task gives no DSRL signal for comparing k.
+- [2026-12-18 00:35] e17-k0-L10s1 COMPLETED at 404k: stochastic .22, deterministic .14.
+  - L10-swap t1 final, seed 1: adaptive .20 / .20, k0 .22 / .14 (stochastic / deterministic). The start was ~.30.
+  - A1' (adaptive within +-.10 of k0) holds trivially: neither arm learns.
+  - A2' (k mass near uniform) holds, with a mild lean to k0.
+  - No further seeds: the task gives no DSRL signal.
+
+### 2026-12-25 07:55 — this section contradicts the draft; snippet written (reading revised 09:50, see below)
+The ICML draft (`report/paper/icml2027_draft_2026-12-16.tex`) says at l.444 that the learned Adaptive-$t$ step
+distribution shows "mass concentrated on early steps" on LIBERO-90, and at l.766-767 "We observe the same pattern
+for pi0 and on LIBERO-Pro". The six completed runs above say the LIBERO-Pro half is wrong: mass on k <= 3 is
+40 / 45 / 54 % (t2) and 43 / 50 / 42 % (t9) against the 40 % a uniform policy gives, i.e. at chance in five of six
+runs, and adaptive never beats k0 (t2 .85 vs .83, t9 .78 vs .88).
+
+Written up as `report/paper/snippets/vla_adaptive_liberopro.tex`: `tab:vla_adaptive_liberopro` (no `\multirow`,
+which the draft does not load) plus proposed text. The proposed reading is stronger than a correction, because it
+uses the disagreement: a learned timing preference appears where the fixed-step sweep already shows one and not
+otherwise, so **adaptive timing is a diagnostic for a steering window, not a way to find one**. The per-state
+entropy (1.44 / 1.25 nats against 2.30 for uniform) is what makes that argument work -- the head does choose per
+state, it just has nothing to choose for.
+
+This snippet is also the content the draft's missing `\cref{fig:vla_libero_pro}` was promising (see the 12-25
+entry in exp_38 for the full list of seven figures the draft refers to but does not contain).
+
+- **[2026-12-25 09:50] The reading added at 07:55 is retracted.** P18 (exp_38, same date) tested the other half of
+  that rule on RoboCasa, where the fixed-k sweep is steep: the learned distribution puts 71.5 % of its mass on
+  k <= 3 on OpenStandMixerHead and 24.9 % on PickPlaceToasterToCounter. The head does not track the sweep, so a
+  near-uniform distribution here does not establish that the window is flat. The LIBERO-PRO measurement itself is
+  unchanged; only the interpretation is weaker. The snippet now ends on the negative claim that the data support:
+  adaptive k never beats k0 in any setting measured, and the fixed-step sweep, not the learned distribution, is
+  what identifies a window.

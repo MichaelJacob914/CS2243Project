@@ -1,0 +1,1 @@
+--task PickPlaceCounterToStove --energy place --place_obj container --n_envs 7 --pos_scale 0.01124 --full_jacobian 1 --first_scene 50 --n_episodes 50 --conditions base k9:2560 k0:75000 k5:2560 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/guidance_place_stove_s50

@@ -1,0 +1,858 @@
+% Reference copy of the paper draft as pasted by the user on 2026-12-16 (ICML 2027 template; figures live in the
+% authors' Overleaf, e.g. Figures/michael_figures/ <- report/latex_figures_final/). Do not edit: it is the baseline
+% that new experiments build on. Proof appendix (vl:app) shortened to its statements here.
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{xurl}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage[accepted]{icml2027}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+\graphicspath{{Figures/paul_figures/}}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}{Corollary}[section]
+\icmltitlerunning{Intervention Timing in Diffusion and Flow Models}
+
+\begin{document}
+\twocolumn[
+  \icmltitle{Intervention Timing in Diffusion and Flow Models}
+  \begin{icmlauthorlist}
+    \icmlauthor{Charles Zhang}{harvard}
+    \icmlauthor{Paul Huang}{harvard}
+    \icmlauthor{Yukuan Wei}{harvard}
+    \icmlauthor{Michael Jacob}{harvard}
+    \icmlauthor{Matthias Jammot}{harvard}
+\end{icmlauthorlist}
+\icmlaffiliation{harvard}{Harvard University, Cambridge, MA, USA}
+  \vskip 0.3in
+]
+
+\begin{abstract}
+When applied at the right point in denoising, localized steering can improve
+reward alignment and inference efficiency while respecting the prior of a
+frozen diffusion or flow-based model. Yet when along the trajectory to
+intervene remains poorly understood. We study intervention timing across
+RL-based noise steering, Best-of-$N$ selection, and gradient-based guidance
+spanning robotic control, image synthesis, protein backbones, and human motion.
+Empirically, optimal timing depends sharply on the steering method and
+objective. Initial steering generally suffices for RL on aligned robotic
+rewards and linear gradient targets, whereas intermediate steering curbs reward
+hacking on proxy objectives and lets single-step gradient guidance match
+every-step guidance at a fraction of the cost. On nonlinear objectives, early
+gradient guidance fails---and can even reverse sign---due to clean-estimate
+bias regardless of guidance strength, while late edits break manifold or
+physical validity. Across domains, how fast objective variance resolves along
+denoising tracks how long noise-based steering retains authority. We complement
+these experiments with two idealized analyses: a small-KL \emph{variance law}
+relating steering authority to resolved critic variance, and a bounded-control
+analysis showing that higher intermediate reachability need not improve
+RL-learned performance. Together, our findings offer practical guidelines for
+choosing steering timesteps from the steering method, reward structure, and
+denoising dynamics.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+Pretrained diffusion and flow-matching models provide strong generative priors
+across robotic control \citep{chi2023,black2024pi_0,black2025pi05}, image
+synthesis \citep{peebles2023scalable,esser2024scaling}, human motion
+\citep{tevet2023mdm,tan2026}, and protein design
+\citep{yim2023,watson2023rfdiffusion}.
+To adapt these models without costly full-weight fine-tuning, recent work
+steers frozen samplers via latent-space RL \citep{wagenmaker2025dsrl},
+Best-of-$N$ search \citep{nakamoto2024vgps,ma2025scaling}, or gradient-based
+guidance \citep{chung2022diffusion,song2026omniguide,boruah2025diffusion,boruah2025high}.
+Existing methods usually commit to a fixed timing---steering strictly at the
+initial noise ($t=0$) or at every denoising step---leaving \emph{when} to
+intervene poorly understood.
+Because denoising proceeds coarse-to-fine \citep{choi2022perception}, steering
+too early can suffer from biased or noisy intermediate estimates
+\citep{jain2025diffusion} and reward hacking of global structure, whereas
+steering too late leaves too little authority or too few steps to keep outputs
+on-manifold.
+
+We systematically study single-step (and localized-window) intervention timing
+across RL-based steering, Best-of-$N$ selection, and gradient guidance,
+spanning analytical models, robotic diffusion policies and VLAs, image
+diffusion/flow models, protein backbones, and human motion.
+Rather than arguing for a universal timestep, we characterize when intermediate
+steering helps, when initial steering suffices, and how the steering mechanism,
+objective, and base model govern this trade-off:
+\begin{itemize}
+    \item \textbf{A KL-budgeted variance law (\Cref{sec:variance_law}).}
+    At small KL budgets, we prove in closed form that the steering authority of
+    a set of denoising steps is set by the martingale variance increments
+    resolved at those steps, while Gaussian mean shifts capture only their
+    linear~part.
+    \item \textbf{Reachability vs.\ learnability under bounded controls (\Cref{sec:geometry}).}
+    With bounded interventions, intermediate steering can unlock targets
+    unreachable from initialization even as overall reachability shrinks, yet
+    greater oracle reachability does not guarantee higher RL performance.
+    \item \textbf{Mechanism-dependent timing in robotics (\Cref{sec:robotics}).}
+    RL-based noise steering on aligned task rewards gains little asymptotic
+    benefit over initial steering; single-step gradient guidance can match or
+    outperform every-step guidance at an intermediate-late step with an order
+    of magnitude lower latency overhead while avoiding last-step manifold
+    degradation; and under hackable auxiliary rewards, intermediate
+    Best-of-$N$ branching preserves coarse route structure while refining
+    fine-grained motion.
+    \item \textbf{Cross-modal variance resolution and validity (\Cref{sec:other_modalities,sec:discussion}).}
+    Across images, proteins, human motion, and robotic policies, the rate at
+    which objective variance resolves along denoising predicts when noise-based
+    steering remains effective. For nonlinear objectives, early gradient
+    guidance fails---or reverses sign---due to clean-estimate bias at any
+    strength, while late edits break structural or physical validity;
+    intermediate steering avoids both.
+\end{itemize}
+Synthesizing these findings, we provide practical guidelines (\Cref{sec:discussion}) for selecting steering timesteps from the variance-resolution profile, reward structure, and prior-preservation requirements.
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{Alternative steering and alignment methods.}
+Beyond the three frozen-model methods we study, diffusion and flow models can
+also be aligned by fine-tuning base weights with RL
+\citep{black2024ddpo,ren2024} or by learning residual corrections atop a frozen
+policy \citep{su2026rfs}.
+At test time, related approaches directly optimize the injected noise
+\citep{eyring2024reno,tang2025dno} or coordinate multiple trajectories through
+particle resampling and noise-trajectory search
+\citep{singhal2025fk,ramesh2025noise}.
+In robotics, related work steers frozen policies via human interaction,
+dynamics models, or predictive guidance
+\citep{wang2025itps,du2025dynaguide,wang2026ppguide}.
+
+\paragraph{Denoising dynamics and intervention timing.}
+Theoretical analyses show that reverse diffusion passes through
+symmetry-breaking transitions and narrow ``critical windows'' where coarse
+structure locks in before fine details
+\citep{raya2023symmetry,biroli2024dynamical,li2024critical}.
+A related trade-off appears in SDEdit \citep{meng2022sdedit}, where the
+intermediate noise level balances faithfulness against realism.
+For guidance specifically, restricting or scheduling classifier-free guidance
+over intermediate intervals improves image quality
+\citep{kynkaanniemi2024applying,wang2024cfg}, and recent work derives adaptive
+guidance schedules via feedback or stochastic optimal control
+\citep{koulischer2025,azangulov2026}.
+Complementarily, \citet{kim2025das} mitigate test-time reward overoptimization
+through tempered sampling rather than intervention timing.
+Whereas these works study timing or regularization within a single mechanism or
+modality, we jointly compare localized intervention timing across RL steering,
+Best-of-$N$, and gradient guidance, connecting a variance law, bounded
+reachability, and cross-modal variance resolution to when intermediate steering
+helps.
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[b]{0.31\textwidth}
+        \includegraphics[width=\linewidth]{Figures/paul_figures/slide_fig1_left.png}
+        \caption{Reachable width vs.\ time.}
+        \label{fig:gaussian_width}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.25\textwidth}
+        \includegraphics[width=\linewidth]{Figures/paul_figures/slide_fig1_right.png}
+        \caption{Late intervention succeeds.}
+        \label{fig:gaussian_target}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.25\textwidth}
+        \includegraphics[width=\linewidth]{Figures/paul_figures/01_mixture_reachable_intervals.png}
+        \caption{Intermediate steps succeed.}
+        \label{fig:gaussian_intermediate}
+    \end{subfigure}
+    \caption{\textbf{Bounded-control reachability for a 1-D two-component Gaussian mixture under its exact probability-flow ODE} (fixed initial noise and control bound). \textbf{(a)} Total reachable width (black) shrinks over denoising time while rightward reach (green) expands. \textbf{(b, c)} Reachable intervals across intervention times for two targets (yellow bands); dots mark unsteered outputs.}
+    \label{fig:gaussian_reach}
+\end{figure*}
+
+\section{A Variance Law for KL-Budgeted Steering}
+\label{sec:variance_law}
+
+\paragraph{Notation and setup.}
+Throughout the paper, we steer frozen diffusion and flow-based samplers while
+indexing steps in generation order from initial noise $x_0 = \xi_0 \sim
+\mathcal{N}(0,I)$ ($t=0$) to the final step ($t=T-1$), producing a clean sample
+$y$ (denoted $a$ for robotic actions) with intermediate state $x_t$ and clean
+estimate $\hat{y}_t \approx \mathbb{E}[y \mid x_t, c]$.
+We study three steering families---RL-based noise steering (DSRL), Best-of-$N$
+branching, and gradient guidance---whose exact updates are detailed in
+\cref{app:steering_methods}.
+
+We first ask how much steering authority each denoising step carries when
+interventions are charged by their KL divergence from the base noise law
+(proofs in \cref{vl:app}).
+Fix the conditioning observation. At each step $t \ge 1$, the frozen sampler
+forms $x_t$ as a Borel function of $x_{t-1}$ plus fresh noise $\sigma_t \xi_t$
+($\sigma_t \ge 0$), where the \emph{noise slots} $\xi_0,\dots,\xi_{T-1}$ are
+i.i.d.\ $\gamma:=\mathcal N(0,I_d)$ and the output $y$ is a Borel function of
+them.
+A deterministic sampler such as DDIM with $\eta=0$ \citep{song2021} has
+$\sigma_t \equiv 0$, whereas stochastic samplers ($\eta > 0$) or re-noising
+$x_t$ with fresh Gaussian noise (\cref{eq:ddim_steering,eq:flow_steering}) give
+$\sigma_t > 0$.
+Let $P:=\gamma^{\otimes T}$ and $\mathcal H_t:=\sigma(\xi_0,\dots,\xi_t)$
+($\mathcal H_{-1}$ trivial), and let $Q(y)$ be a bounded Borel critic with
+oscillation $\Omega:=\sup Q-\inf Q$; expectations are under $P$ unless noted.
+
+Steering a subset $S \subseteq \{0,\dots,T-1\}$ of slots draws each $\xi_t$
+($t \in S$) from a conditional law $\rho_t(\cdot\mid\mathcal H_{t-1})$ while
+leaving other slots at $\gamma$, independent of the past.
+We consider arbitrary \emph{closed-loop control} ($\rho_t$ unrestricted) and
+\emph{Gaussian mean shifts} ($\rho_t=\mathcal N(\theta_t,I_d)$ with
+$\mathcal H_{t-1}$-measurable $\theta_t$).
+By the chain rule, the steered noise law $P'$ incurs cost
+$\mathrm{KL}(P'\|P)=\sum_{t\in S}\mathbb E_{P'}\mathrm{KL}(\rho_t\|\gamma)$
+(for a mean shift, $|\theta_t|^2/2$).
+For a policy class $\mathcal C$, define the regularized value and budget-$\kappa$ gain
+\begin{align*}
+V_{\mathcal C}(\lambda) &:= \sup_{P'\in\mathcal C}\big\{\mathbb E_{P'}Q - \lambda\,\mathrm{KL}(P'\|P)\big\},\\
+\Delta J_{\mathcal C}(\kappa) &:= \sup_{P'\in\mathcal C,\,\mathrm{KL}(P'\|P)\le\kappa}\mathbb E_{P'}Q - \mathbb EQ.
+\end{align*}
+We write $V_S, \Delta J_S$ for closed-loop control of $S$, with subscripts
+${\rm init}$ for $S=\{0\}$ (standard DSRL; \citealp{wagenmaker2025dsrl}) and
+${\rm full}$ for all slots.
+
+\paragraph{Variance profile.}
+The Doob martingale $Y_t:=\mathbb E[Q\mid\mathcal H_t]$ has orthogonal
+increments $D_t:=Y_t-Y_{t-1}$, so the \emph{variance profile}
+$\Delta_t:=\mathbb ED_t^2$ partitions the critic's variance across steps:
+$\sum_t\Delta_t=\operatorname{Var}Q$, and
+$\sum_{u\le t}\Delta_u=\operatorname{Var}Q-\mathbb E\operatorname{Var}(Q\mid\mathcal H_t)$
+is the variance resolved by step $t$.
+Its \emph{linear part}
+$\Gamma_t:=\mathbb E\big|\mathbb E[D_t\xi_t\mid\mathcal H_{t-1}]\big|^2\le\Delta_t$
+is the variance of the component of $D_t$ linear in $\xi_t$ given the past.
+Steps with $\sigma_t=0$ have $\Delta_t=0$; under a deterministic sampler,
+$\Delta_0=\operatorname{Var}Q$.
+
+\begin{theorem}[Variance law]\label{vl:thm-varlaw}
+Steer a set $S$ of $s\ge1$ slots, with $S_{\rm cl}\subseteq S$ under
+closed-loop control and $S_{\rm ms}:=S\setminus S_{\rm cl}$ under Gaussian mean
+shifts. Let $V_S$ denote the value of this class,
+$A_S:=\sum_{t\in S_{\rm cl}}\Delta_t+\sum_{t\in S_{\rm ms}}\Gamma_t$, and
+$c_s:=0.145\,s^2$.
+\begin{enumerate}
+    \item[\textup{(a)}] If $\lambda\ge2s\Omega$, then
+    $\big|V_S(\lambda)-\mathbb EQ-A_S/(2\lambda)\big|\le c_s\Omega^3/\lambda^2$.
+    \item[\textup{(b)}] If $S=S_{\rm cl}$ and $A:=A_S>0$, let
+    $\lambda_1:=\max(2s\Omega,16c_s\Omega^3/A)$ and
+    $\kappa_0:=49A/(512\lambda_1^2)$. Then for $0<\kappa\le\kappa_0$,
+    \[
+    -8c_s\Omega^3\kappa/A \;\le\; \Delta J_S(\kappa)-\sqrt{2\kappa A} \;\le\; 2c_s\Omega^3\kappa/A.
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{corollary}[Consequences]\label{vl:cor-consequences}
+As $\kappa\to0$ and $\lambda\to\infty$:
+\textup{(i)}~\emph{Quadrature:} for disjoint closed-loop $S,S'$ with
+$A_S,A_{S'}>0$,
+$\Delta J_{S\cup S'}(\kappa)^2=\Delta J_S(\kappa)^2+\Delta J_{S'}(\kappa)^2+O(\kappa^{3/2})$.
+\textup{(ii)}~\emph{Linearity bottleneck of mean shifts:} for one slot $t$,
+$\lambda(V_{\{t\}}(\lambda)-\mathbb EQ)\to\Delta_t/2$ under closed-loop control
+versus $\Gamma_t/2$ under a mean shift.
+\textup{(iii)}~\emph{Initial share:} if $\operatorname{Var}Q>0$, then
+$\Delta J_{\rm init}(\kappa)/\Delta J_{\rm full}(\kappa)\to\sqrt{\Delta_0/\operatorname{Var}Q}$.
+\end{corollary}
+
+\paragraph{Interpretation and scope.}
+To leading order, closed-loop steering of $S$ at KL budget $\kappa$ improves
+expected value by $\sqrt{2\kappa\sum_{t\in S}\Delta_t}$.
+Thus, at small budgets, the single most effective step is the one resolving the
+most critic variance, and steering from step $t$ onward scales with the
+\emph{unresolved variance} $\mathbb E\operatorname{Var}(Q\mid\mathcal H_{t-1})$
+(which we measure empirically via $\rho_f(t)$ in \cref{sec:unconditional}).
+\Cref{vl:cor-consequences} further shows that steering multiple steps combines
+their gains in quadrature, that Gaussian mean shifts lose the nonlinear
+component $\Delta_t-\Gamma_t$, and that initial-only steering (DSRL) captures
+fraction $\sqrt{\Delta_0/\operatorname{Var}Q}$ of full-trajectory steering.
+For $S=\{0\}$ or all slots, these leading terms recover classical small-cost
+expansions \citep{dupuis1997weak,lam2016robust}; our theorem extends them to
+arbitrary feedback subsets.
+Because $A \le \Omega^2/4$, the certified range $\kappa_0 \le 2.8\times 10^{-4}/s^4$
+nats is narrow; we next test bounded controls, practical budgets, and
+clean-estimate bias beyond this local regime.
+
+\section{Steering Authority Under Bounded Controls}
+\label{sec:geometry}
+
+In practice, steering controls are often bounded rather than KL-penalized in
+order to stay near the base prior and avoid extreme actions.
+We study controlled analytical settings to examine how bounded-control
+reachability evolves across denoising steps and whether greater reachability
+translates into better RL-learned performance.
+
+\subsection{Target-Dependent Reachability}
+Consider a 1-D two-component Gaussian mixture sampled with its exact
+probability-flow ODE. Starting from a fixed initial noise, we apply bounded
+interventions of identical magnitude at different timesteps and compute the
+reachable set of final outputs.
+As shown in \cref{fig:gaussian_width}, the total reachable interval shrinks
+over denoising, yet its rightward reach expands---allowing later interventions
+(\cref{fig:gaussian_target}) or strictly intermediate interventions
+(\cref{fig:gaussian_intermediate}) to hit target bands that initial steering
+cannot reach.
+
+Such timing preferences do not require multimodality or ODE decision boundaries.
+Consider a 1-D standard Gaussian with an unclipped, exact-score deterministic
+DDIM sampler \citep{song2021} using $100$ cosine noise levels and $T=20$
+sampling steps. Steering replaces $x_0$ at $t=0$, and for $t>0$ replaces the
+noise component of the DDIM transition while retaining the clean estimate
+$\hat{y}_{t-1}$:
+\[
+x'_t = \sqrt{\bar{\alpha}_t}\,\hat{y}_{t-1} + \sqrt{1-\bar{\alpha}_t}\,w,
+\qquad w \in [-1, 1],
+\]
+matching \cref{eq:ddim_steering}. Mapping $w=\pm 1$ forward to the clean output
+$y'$ yields the reachable interval, and integrating target intersection over
+$x_0$ gives the oracle success rate.
+To flip the sign of $y'$ with $|y'| > 7/12$, oracle success drops monotonically
+from $100\%$ at $t=0$ to $55.31\%$ at $t=7$, $22.23\%$ at $t=9$, and $0\%$ at
+$t=14$.
+Conversely, for a band target $|y'/4 - g| \le 0.05$, intermediate steering
+opens new reachable regions: at $g=0.31$, oracle success rises from $0\%$ at
+$t=0$ to $15.62\%$ at $t=6$, whereas at $g=0.25$ it falls from $100\%$ to
+$55.52\%$. Different targets thus favor different intervention steps even under
+a unimodal prior.
+
+\subsection{Reachability Versus Learned Performance}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[b]{0.38\textwidth}
+        \includegraphics[width=\linewidth]{Figures/paul_figures/base_policy_trajectories_flat.png}
+        \caption{Unsteered base-policy trajectories.}
+        \label{fig:sample_traj}
+    \end{subfigure}\hspace{2em}
+    \begin{subfigure}[b]{0.50\textwidth}
+        \includegraphics[width=\linewidth]{slide_fig2.png}
+        \caption{Seed-dependent reachable regions (step $0$ vs.\ step $6$).}
+        \label{fig:joint}
+    \end{subfigure}
+    \caption{\textbf{Controlled 2-D trajectory task.} \textbf{(a)} Base-policy samples from $(-1,0)$; green curves clear the obstacle and hit the target. \textbf{(b)} Although reachable rectangles shrink from $t=0$ (dashed blue) to $t=6$ (solid green), intermediate steering intersects the success region (yellow) for seeds that $t=0$ cannot reach (left).}
+\end{figure*}
+
+We next ask whether an RL agent can exploit higher intermediate reachability.
+We construct a 2-D trajectory task (\cref{fig:sample_traj}) parameterized by
+two independent latent coordinates: route height $R$, drawn from an equal
+two-component Gaussian mixture with means $\pm\sqrt{0.75}$ and variance $0.25$,
+and landing coordinate $E \sim \mathcal{N}(0,1)$.
+Each trajectory connects nine vertices $s=i/8$ ($i=0,\dots,8$) with
+$x(s)=2s-1$ and $y(s)=0.8R(1-|2s-1|)+\frac{E}{4}\max(0,4s-3)$, avoiding an
+obstacle at $|x|\le 0.25, |y|\le 0.35$.
+Across $8$ task configurations defined by desired side $D \in \{-1, 1\}$ and
+landing height $g \in \{\pm 0.1, \pm 0.3\}$, a trajectory succeeds when
+$DR > 7/12$ and $|E/4 - g| \le 0.05$.
+We use exact analytic denoising scores and controls $w \in [-1, 1]^2$; since
+denoising is monotonic in both dimensions, reachable rectangles follow from the
+four extreme controls (\cref{fig:joint}).
+We train noise-steering RL agents on the binary success reward by distilling
+noise critics from action critics and optimizing a pessimistic noise-critic
+objective with learned entropy regularization.
+
+\begin{table}[h]
+    \centering\small
+    \caption{\textbf{Oracle attainable vs.\ RL-learned success rates} (\%, mean over 5 seeds) on the 2-D trajectory task. Greater reachability at $t=6$ does not translate into higher learned success.}
+    \label{tab:oracle}
+    \begin{tabular}{lrrr}\toprule
+        Step $t$ & 0 & 6 & Change (pp) \\ \midrule
+        Attainable (oracle) & 50.00 & 59.81 & $+9.81$ \\
+        Learned (RL)        & 50.00 & 48.17 & $-1.83$ \\ \bottomrule
+    \end{tabular}
+\end{table}
+
+As shown in \cref{tab:oracle}, intervening at $t=6$ raises oracle attainable
+success from $50.00\%$ to $59.81\%$ ($+9.81$\,pp), yet RL-learned success
+slightly \emph{drops} from $50.00\%$ to $48.17\%$ ($-1.83$\,pp).
+Under bounded controls, intermediate steering can unlock unreachable outcomes
+while retaining authority, but larger oracle reachability alone does not ensure
+better learned performance---motivating direct evaluation below.
+
+\section{Robotic Policy Steering}
+\label{sec:robotics}
+
+\subsection{DSRL-Based Steering}
+\label{sec:robotics_dsrl}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/rl_sweep_libero.pdf}
+  \caption{\textbf{Final success of DSRL-based steering across denoising steps.}
+(a--c) Robomimic tasks (1 seed, with 1M, 2M and 6M env steps). Filled circles
+show success after RL, open circles show fresh Gaussian noise at step $t$ with
+no agent, and the dashed line is the base policy. (d) Frozen $\pi_{0.5}$ on
+four LIBERO tasks (3 seeds, 1M env steps, low-frequency DCT noise $b=2.5$).
+Initial ($t=0$), intermediate ($t=3$) and Adaptive $t$ all tie at $92$--$99\%$.}
+  \label{fig:dsrl_sweep}
+\end{figure*}
+
+\paragraph{DPPO policies.}
+We extend DSRL \citep{wagenmaker2025dsrl} from $t=0$ to any single denoising
+step on frozen DPPO diffusion policies for three Robomimic tasks (\texttt{can},
+\texttt{square}, and \texttt{transport}), sampled with deterministic DDIM
+($T=8$ for \texttt{can}/\texttt{square}, $T=20$ for \texttt{transport}).
+For a fixed step $t$, the first $t$ steps run unsteered from $x_0 \sim
+\mathcal{N}(0,I)$, a SAC actor predicts bounded noise $w \in [-1,1]^{H\times A}$
+that replaces the step-$t$ noise component (\cref{eq:ddim_steering}), and the
+remaining $T-t$ steps run unsteered.
+At $t=0$ this recovers standard DSRL with a noise-aliased critic; for $t>0$,
+the actor and noise critic also observe $x_0$ because the clean estimate at
+step $t$ depends on it (\cref{app:dsrl}).
+We train for 1M (\texttt{can}), 2M (\texttt{square}), or 6M
+(\texttt{transport}) environment steps and report the mean of the last three
+deterministic evaluations ($600$ episodes).
+
+\Cref{fig:dsrl_sweep} shows final success across all steering steps.
+On \texttt{can} and \texttt{square}, early and mid steps match DSRL
+($0.90$--$0.96$ for $t\le 4$ on \texttt{can}; $0.93$--$0.97$ for $t\le 6$ on
+\texttt{square}), and only the last step degrades clearly ($0.77$ and $0.81$).
+On \texttt{transport}, steps $3$ and $5$ finish higher than $t=0$ ($0.89$ and
+$0.87$ vs.\ $0.79$, and $0.90$/$0.91$ vs.\ $0.83$ over three seeds at 9M
+steps), while late steps fall off sharply and RL adds nothing at $t=19$.
+However, most of this advantage is already present \emph{without} RL: injecting
+fresh Gaussian noise at $t=3$ or $5$ succeeds $25$--$27\%$ of the time versus
+$19\%$ at $t=0$, and the RL gain is identical across all three steps
+($0.64$--$0.65$). Intermediate steering thus improves the base sampler rather than the learning
+signal. On four harder LIBERO and FurnitureBench tasks (one seed each), we
+likewise see no consistent asymptotic gain.
+
+\paragraph{Pretrained VLAs.}
+We next evaluate timing on two large pretrained VLA flow-matching models,
+$\pi_0$ and $\pi_{0.5}$ \citep{black2024pi_0,black2025pi05}, on LIBERO
+\citep{liu2023libero}.
+Both models denoise $50$-step chunks of $32$-dimensional vectors where only the
+first $7$ channels are active, making raw $1{,}600$-dimensional noise RL
+sample-inefficient.
+Standard DSRL-$\pi_0$ repeats one $32$-D vector across all $50$ steps
+\citep{wagenmaker2025dsrl}, which we find collapses at intermediate
+steps because constant shifts push latent chunks off-manifold.
+To preserve the Gaussian prior at step $t$, we apply a discrete cosine
+transform \citep{ahmed1974discrete} along time and predict bounded updates
+$z_c \in [-b,b]^3$ on only the $3$ lowest-frequency modes of the $7$ active
+channels ($21$ modes), leaving higher-frequency and padding channels untouched.
+
+Training on four difficult LIBERO tasks where base $\pi_{0.5}$ is weak
+(\cref{app:dsrl}) yields large gains (\cref{fig:dsrl_sweep}d), with no meaningful
+difference between initial ($t=0$), intermediate ($t=3$), and learned
+Adaptive-$t$ steering.
+Inspecting the timestep distribution learned by Adaptive $t$ on LIBERO-90
+(\cref{fig:vla_adaptive_t}) shows mass concentrated on early steps while
+retaining nontrivial mid- and late-step usage.
+We observe the same pattern for $\pi_0$ and on LIBERO-Pro
+\citep{zhou2025libero} (\cref{app:pi0}).
+
+\subsection{Gradient-Based Steering}
+\label{sec:robotics_grad}
+
+\begin{figure}[b]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/17_guidance_omniguide_sg.png}
+  \caption{\textbf{Gradient-based steering on \texttt{LIBERO-Object} for $\pi_0$ (left) and $\pi_{0.5}$ (right).} A single step at $t=7$ matches or outperforms every-step guidance at $1/10\times$ the gradient evaluations.}
+  \label{fig:vla_omniguide_sg}
+\end{figure}
+
+Following \citet{song2026omniguide}, we replace object-specific prompts on
+\texttt{LIBERO-Object} with an ambiguous instruction (\emph{``pick up the
+object and place it in the basket''}) and apply OmniGuide's 3-D positional
+attractor (distance to target object until lifted, then to the basket;
+\cref{app:omniguide}).
+As shown in \cref{fig:vla_omniguide_sg}, both $\pi_0$ and $\pi_{0.5}$ display
+an inverted-U curve peaking at a single intermediate-late step ($t=7$),
+matching or exceeding every-step guidance with $1/10\times$ the gradient
+evaluations.
+Performance drops at $t=9$ because the 3-D position attractor has zero gradient
+on wrist orientation and gripper opening, leaving no remaining flow steps to
+reconcile the full 7-DoF chunk on-manifold.
+Single-step guidance also cuts guidance latency overhead by roughly an order of
+magnitude---from $32$--$54\%$ down to $3$--$5\%$---which is critical for
+real-time control \citep{black2506real}.
+
+\subsection{Best-of-$N$ Steering}
+\label{sec:robotics_bon}
+
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}[b]{0.305\linewidth}
+    \includegraphics[width=\linewidth]{Figures/charles_figures/exp23_nav2d_talk_1_success.png}
+    \caption{Task success.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.305\linewidth}
+    \includegraphics[width=\linewidth]{Figures/charles_figures/exp23_nav2d_talk_2_jerk.png}
+    \caption{Jerk of executed actions.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.305\linewidth}
+    \includegraphics[width=\linewidth]{Figures/charles_figures/exp23_nav2d_talk_3_lowest_jerk.png}
+    \caption{Lowest jerk keeping success.}
+  \end{subfigure}
+  \caption{\textbf{Best-of-$N$ steering with a hackable jerk reward on 2-D navigation.} At step $t$, the lowest-jerk of $N$ continuations is executed. Early search hacks the reward by changing coarse route decisions and breaks the task; intermediate search refines only fine motion.}
+  \label{fig:nav2d_bon}
+\end{figure*}
+
+Intermediate steering is especially useful when an auxiliary objective is easy
+to hack and coarse behavior must remain faithful to the base policy.
+We test this on a 2-D navigation task where a diffusion policy trained on
+scripted demonstrations passes an obstacle on either side while occasionally
+pausing or wiggling; route side and pausing are decided early in denoising,
+whereas wiggling emerges late.
+We apply Best-of-$N$ steering with a jerk-minimization reward that can be
+hacked by standing still.
+Searching at $t=0$ exploits this reward by selecting pauses and collapses task
+success (\cref{fig:nav2d_bon}).
+Intermediate branching locks in the coarse route so Best-of-$N$ smooths only
+the wiggle, cutting jerk by $\sim 60\%$ at base-policy success.
+
+Finally, we evaluate Best-of-$N$ on $\pi_{0.5}$ with the OmniGuide attractor on
+\texttt{LIBERO-Object} (\cref{fig:vla_omniguide_bon}).
+Early and intermediate branching perform comparably and degrade toward late
+steps, with no collapse at $t=0$ as $N$ grows---consistent with the geometric
+attractor being aligned with task completion and harder to hack than the jerk
+proxy.
+
+\section{Other Modalities}
+\label{sec:other_modalities}
+
+To understand how timing transfers beyond robotics, we first measure how much
+output variance is driven by initial noise $x_0$ versus conditioning $c$.
+Following \citet{sobol2001global}, we compute the noise variance share of clean
+output $y$:
+\begin{equation}
+  R^2_{\text{noise}} =
+  \frac{\mathbb{E}_c[\operatorname{Var}(y \mid c)]}
+       {\operatorname{Var}(y)}.
+  \label{eq:sobol_noise}
+\end{equation}
+As shown in \cref{fig:variance_summary}(a), initial noise accounts for only
+$1.3\%$ and $6.6\%$ of action variance in $\pi_0$ and $\pi_{0.5}$, versus
+$80\%$ of latent variance in class-conditioned DiT-XL/2 (and $100\%$ in
+unconditional models).
+We next examine conditional image generation and two unconditional scientific
+models to see how this gap shapes steering timing.
+
+\subsection{Image Generation}
+\label{sec:images}
+
+We steer images toward warmer tones while preserving the requested subject,
+using the easily hacked reward
+$r(y) = \operatorname{mean}(R(y) - B(y))$ (maximized by a solid red image).
+We evaluate single-step gradient guidance, DSRL (a small residual CNN trained
+with GRPO \citep{shao2024deepseekmath} on the scalar warmth reward), and
+Best-of-$N$ on $64$ held-out ImageNet samples across
+$t \in \{0,4,8,12,16,19\}$ on DiT-XL/2 \citep{peebles2023scalable} and
+SD3.5-Medium \citep{esser2024scaling}.
+Subject preservation is scored by a pretrained ConvNeXt classifier
+\citep{liu2022convnet} that is hidden from all steering methods.
+
+In \cref{fig:image_pareto} (and SD3.5-Medium strips in \cref{fig:image_strip}),
+steering at $t=0$ destroys subject identity for both gradient guidance and
+DSRL, while $t=19$ barely changes the image.
+Intermediate steps ($t \in \{8, 12\}$) increase warmth while preserving the
+subject, as global layout commits early while color remains steerable mid-chain
+\citep{choi2022perception,kynkaanniemi2024applying}.
+By contrast, Best-of-$N$ selects unmodified prior samples, so $t=0$ maximizes
+warmth at full subject preservation and warmth decays with $t$.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/22_image_pareto_dit.png}
+  \caption{\textbf{Warmth vs.\ subject preservation on DiT-XL/2.} Each point marks a steering timestep; star denotes the unsteered model.}
+  \label{fig:image_pareto}
+\end{figure}
+
+\subsection{Unconditional Generation}
+\label{sec:unconditional}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.93\textwidth]{Figures/matthias_figures/unconditional_results.pdf}
+  \caption{\textbf{Steering two unconditional models at step $t$.} Top: FrameDiff protein backbones ($T=100$). Bottom: GaitDynamics human motion ($T=50$). (a, b, e, f) Achieved shift under gradient guidance ($10$-step window from $t$ on FrameDiff; single step $t$ on GaitDynamics); horizontal dotted lines mark requests. (c, d, g, h) Best-of-$N$ on-target rates ($N=1, 4, 32$, light to dark) with the zero-parameter variance-profile prediction of \cref{eq:bon_prediction} (dashed, ``variance law''). Vertical dotted lines mark $\rho_f(t)=0.5$; dashed line in (b) marks clean-estimate $R_g$ (labeled $R_g(\hat{x}_0)$) crossing target. Shaded bands show SE.}
+  \label{fig:unconditional_results}
+\end{figure*}
+
+We steer two unconditional diffusion models where all variance originates from
+noise: FrameDiff \citep{yim2023}, an $\mathrm{SE}(3)$ protein backbone model
+($T=100$), and GaitDynamics \citep{tan2026}, a human walking/running model
+($T=50$ deterministic DDIM; \citealp{song2021}).
+For FrameDiff we steer C$_\alpha$ helix content and radius of gyration $R_g$;
+for GaitDynamics we steer peak vertical ground reaction force (vGRF) and mean
+forward speed.
+Every steered sample is paired with an unsteered twin from the same noise, and
+each request asks for a $\approx 0.4\sigma$ shift relative to the twin
+(\cref{app:protein_motion}).
+Gradient guidance evaluates an energy on the clean estimate $\hat{y}_t$ over a
+$10$-step window starting at $t$ for FrameDiff and at the single step $t$ for
+GaitDynamics.
+Best-of-$N$ branches into $N$ unsteered continuations at step $t$ and selects
+the candidate closest to the request; a sample is \emph{on target} if its shift
+falls within $\pm 25\%$ of the request.
+
+\paragraph{Variance profile.}
+For a scalar feature $f(y)$, we measure the fraction of variance already
+resolved by step $t$:
+\begin{equation}
+  \rho_f(t) \;=\; 1 - \frac{\mathbb{E}\big[\operatorname{Var}\big(f(y)\mid x_t\big)\big]}{\operatorname{Var}\big(f(y)\big)}.
+  \label{eq:resolved_variance}
+\end{equation}
+This is the cumulative counterpart of the variance decomposition in
+\cref{sec:variance_law} with $f$ replacing $Q$.
+Half of the variance resolves at $t=32$ for helix content and $t=43$ for $R_g$,
+whereas both gait features resolve within the first step.
+Best-of-$N$ reweights the remaining noise at KL cost $\le \log N$. Plugging
+$(1-\rho_f(t))\operatorname{Var}(f)$ into a Gaussian order-statistic model
+(\cref{eq:bon_prediction}) gives a zero-parameter prediction.
+
+\paragraph{Best-of-$N$.}
+Best-of-$N$ remains effective whenever feature variance is still unresolved
+(\cref{fig:unconditional_results}(c,d,g,h)).
+At early branch steps, Best-of-$32$ raises protein on-target rates from
+$\le 10\%$ to $70$--$80\%$ before collapsing---later for $R_g$ than for helix
+content, matching the order of $\rho_f(t)$.
+On gait, the effect largely vanishes by $t=10$.
+Across all $264$ feature--step--$N$ combinations, the zero-parameter prediction
+and measured rates correlate at $r=0.96$ (with the $R_g$ prediction computed
+before running the experiment).
+
+\paragraph{Gradient guidance.}
+Guidance effectiveness hinges on the clean estimate $\hat{y}_t$
+(\cref{fig:unconditional_results}(a,b,e,f)).
+For helix content, early guidance pushes in the \emph{wrong} direction and
+meets the request near $t=30$, where half the variance has resolved.
+For $R_g$, the sign stays wrong across most of the chain and meets the request
+only at $t=90$: because the conditional mean over plausible folded structures
+is far more compact than any single backbone ($R_g(\hat{y}_0)$ is a quarter of
+its final value), an energy pulling toward a smaller target demands expansion
+until $R_g(\hat{y}_t)$ crosses the target.
+Best-of-$N$ evaluates completed samples and is immune to this bias.
+On GaitDynamics, forward speed is linear so its clean estimate is unbiased and
+peaks at $t=0$, whereas peak vGRF is a nonlinear hinge maximum whose noisy
+clean estimate gives an interior optimum at $t=4$.
+
+\begin{figure*}[t]
+  \centering
+  \begin{minipage}[c]{0.57\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{Figures/matthias_figures/variance_summary.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.365\textwidth}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{@{}lccc@{}}
+      \multicolumn{4}{@{}l}{\textbf{(c)}} \\[1pt]
+      \toprule
+      Domain & $\tau_{\mathrm{var}}$ & $\tau_{\mathrm{noise}}$ & $\tau_{\mathrm{grad}}$ \\
+      \midrule
+      Human motion     & 0.01 & 0.11 & 0.08 \\
+      Images           & 0.19 & 0.55 & 0.20 \\
+      Protein, helix   & 0.32 & 0.57 & 0.30 \\
+      Protein, $R_g$   & 0.43 & 0.78 & 0.90 \\
+      Robot control    & 0.74 & 0.65 & 0.70 \\
+      \bottomrule
+    \end{tabular}\par\vspace{4pt}
+    \includegraphics[width=0.86\linewidth]{Figures/matthias_figures/variance_summary_legend.pdf}
+  \end{minipage}
+  \caption{\textbf{Variance and steering time across modalities.} (a) Share of output variance from initial noise $R^2_{\text{noise}}$ (hatched: unconditional, $100\%$). (b) Resolved objective variance $\rho_f$ vs.\ chain fraction $t/T$ (solid/dashed: peak vGRF/speed and helix/$R_g$). (c) Chain fractions where half of variance resolves ($\tau_{\mathrm{var}}$), noise-based steering keeps half its peak gain ($\tau_{\mathrm{noise}}$), and gradient guidance peaks ($\tau_{\mathrm{grad}}$). For images, $\tau_{\mathrm{grad}}$ marks peak raw reward (subject preservation needs $t/T \ge 0.4$); for robotics, $\tau_{\mathrm{noise}}$ uses \texttt{transport} DSRL and $\tau_{\mathrm{grad}}$ uses $\pi_0$/$\pi_{0.5}$ guidance.}
+  \label{fig:variance_summary}
+\end{figure*}
+
+\paragraph{Validity.}
+Late edits fail structural and physical consistency checks.
+Re-noising the late-guided $R_g$ backbone to $t=30$ and completing it unsteered
+retains $<2\%$ of the change (vs.\ $48\%$ for natural differences).
+Using ProteinMPNN \citep{dauparas2022robust} and ESMFold
+\citep{lin2023evolutionary}, backbone designability is $98\%$ unsteered, stays
+above $85\%$ for Best-of-$N$ and $10$-step window guidance, but drops to $62\%$
+under every-step guidance at the same total strength.
+On GaitDynamics, a physics-based tracking controller
+\citep{jammot2026impedancemimic} recovers two-thirds of the reported vGRF drop
+for $t=3$ guidance but only a tenth for last-step ($t=49$) guidance, which
+spoofs force channels without moving the kinematics ($140\times$ smaller shift;
+\cref{app:protein_motion}).
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{Variance resolution across modalities.}
+\Cref{fig:variance_summary}(b) plots $\rho_f(t)$ (\cref{eq:resolved_variance})
+against normalized denoising progress $t/T$.
+Objective variance resolves almost immediately for human motion, early for the
+image warmth reward, mid-chain for protein features, and late for the
+\texttt{transport} task value.
+Empirical steering windows track this ordering closely
+(\cref{fig:variance_summary}(c)): noise-based steering remains effective while
+variance is unresolved (tracking \texttt{transport} DSRL gains at $r=0.95$),
+whereas gradient guidance works best once the clean estimate becomes
+informative---and fails or reverses sign at $t=0$ for every nonlinear objective
+tested.
+Varying guidance strength $10\times$ on proteins and $64\times$ on gait leaves
+the optimal step and early sign reversal unchanged (\cref{fig:guidance_strength}
+in \cref{app:protein_motion}), confirming that early failure stems from
+clean-estimate bias rather than step size.
+
+\paragraph{Practical guidelines.}
+Our results yield a simple diagnostic for choosing when to steer a frozen
+model.
+Estimate $\rho_f(t)$ from a small set of unsteered branching rollouts to locate
+$\tau_{\mathrm{var}}$ (where half of objective variance has resolved).
+For \emph{noise-based steering} (DSRL or Best-of-$N$), intervene before
+$\tau_{\mathrm{var}}$ while authority remains: $t=0$ suffices for aligned
+rewards or prior-safe selection, whereas intermediate steering (after coarse
+features commit) regularizes hackable objectives.
+For \emph{gradient guidance}, steer at $t=0$ for linear objectives, but wait
+until $\rho_f(t)$ rises (near $\tau_{\mathrm{var}}$) for nonlinear ones so
+$\hat{y}_t$ is informative---while stopping before $T-1$ to preserve manifold
+and physical validity.
+
+\paragraph{Limitations.}
+\Cref{vl:thm-varlaw} certifies its leading-order scaling only in the small-KL
+regime ($\kappa \le \kappa_0$), and our Best-of-$N$ predictor
+(\cref{eq:bon_prediction}) uses a Gaussian feature approximation; characterizing
+finite-budget steering for strongly multimodal critics remains open.
+Under deterministic samplers ($\sigma_t \equiv 0$), intermediate noise steering
+also depends on the re-noising kernel (\cref{eq:ddim_steering,eq:flow_steering}).
+Finally, some harder robotic RL sweeps use single seeds, and we focus on
+single-step or short-window interventions; extending $\rho_f(t)$ diagnostics to
+sparse multi-step and online adaptive schedules is left to future work.
+
+\section{Conclusion}
+\label{sec:conclusion}
+We studied when along denoising to apply localized steering to a frozen
+diffusion or flow-based model.
+Combining a KL-budgeted variance law, bounded-control reachability analysis,
+and experiments across robotics, images, protein backbones, and human motion,
+we showed that no single timestep is universally optimal.
+Effective timing instead balances unresolved objective variance, clean-estimate
+reliability and reward alignment, and preservation of the generative prior.
+Initial steering suffices for aligned RL rewards and linear gradient targets,
+while intermediate steering enables efficient single-step guidance on nonlinear
+objectives and regularizes hackable rewards---avoiding early semantic collapse
+or sign-reversed updates while leaving enough denoising steps for structural
+and physical validity.
+Our variance-profile framework points toward lightweight, adaptive timing rules
+and sparse multi-step steering.
+
+\section*{Contributions}
+All authors were involved in project ideation, presentation, and writing. CZ ran toy and robotics experiments. MikeJ ran robotics and image experiments. MattJ ran protein and human motion experiments. YW worked on the theory and proofs. PH ran reachability and learnability experiments.
+
+\bibliography{references}
+\bibliographystyle{icml2027}
+
+\newpage
+\appendix
+\onecolumn
+
+\section{Proofs for \Cref{sec:variance_law}}\label{vl:app}
+[Omitted in this reference copy: Gibbs variational principle + chain rule; Lemma (cumulant expansion, Hoeffding /
+Popoviciu bounds); Lemma (one-step mean shift: Hessian bound $2\varphi(1)L$, gain between $|g|^2/(2\lambda\pm L)$);
+proof of Thm (a) by backward dynamic programming $W_{t-1}$ (Gibbs log-sum-exp at closed-loop slots, sup over mean
+shifts, conditional expectation elsewhere), bookkeeping $V_S-\mathbb EQ=\sum_{t\in S}\mathbb E G_t$, a-priori bound
+$\bar e=s(1.08\Omega)^2/(8\lambda)$, per-slot errors $(0.053+0.038s)\Omega^3/\lambda^2$ (closed loop) and
+$(0.104+0.031s)\Omega^3/\lambda^2$ (mean shift), summing to $c_s=0.145s^2$; Thm (b) via convex duality
+(Fenchel--Moreau) at $\lambda^*=\sqrt{A/(2\kappa)}$; Corollary from (a), (b). The full text is in the authors'
+Overleaf.]
+
+\section{Additional VLA Results on LIBERO}
+\label{app:pi0}
+We observe similar trends for $\pi_0$ as reported for $\pi_{0.5}$ in the main
+text. Across all three LIBERO-10 tasks, steering improves uniformly upon the
+frozen $\pi_0$ policy across timesteps (\cref{fig:vla_dsrl_pi0}), and
+Adaptive $t$ concentrates mass on early steps while retaining support across
+the denoising chain (\cref{fig:vla_adaptive_t_pi0}, matching the LIBERO-90
+$\pi_{0.5}$ distributions in \cref{fig:vla_adaptive_t}). On the harder
+LIBERO-Pro benchmark (\cref{fig:vla_libero_pro}), intermediate steering again
+shows no consistent advantage over initial steering. Finally,
+\cref{fig:vla_omniguide_bon} shows Best-of-$N$ steering on $\pi_{0.5}$ with
+the OmniGuide geometric attractor on \texttt{LIBERO-Object}.
+Figures: 07b\_rl\_pi0\_libero.png (DSRL on frozen $\pi_0$, three LIBERO-10 tasks; initial, intermediate and adaptive
+tie); 11b\_rl\_adaptive\_t\_pi0\_libero.png (adaptive-$t$ step selection, LIBERO-10 \#4, \#6, \#8, $\pi_0$, DCT
+$b=2.5$: mass on early steps, nontrivial mid/late use); 11\_rl\_adaptive\_t\_libero.png (same for $\pi_{0.5}$ on
+LIBERO-90 \#14, \#28, \#77); 23\_rl\_pi05\_libero\_pro.png (DSRL on LIBERO-Pro, $\pi_{0.5}$: no consistent benefit to
+intermediate steering); 14\_bon\_pi05\_omniguide.png (Best-of-$N$ on $\pi_{0.5}$ with the attractor on LIBERO-Object:
+similar across early and intermediate steps).
+
+\section{Setting and Steering Methods}
+\label{app:steering_methods}
+We consider steering pretrained diffusion and flow-based models while keeping their parameters frozen. Timesteps are
+indexed in generation order, $t=0$ = initial noise, $t=T-1$ = final denoising step; $x_0 \sim \mathcal{N}(0,I)$, $x_t$
+the intermediate sample, $c$ the conditioning.
+
+\subsection{DSRL-Based Steering}
+\label{app:dsrl}
+DSRL \cite{wagenmaker2025dsrl} replaces the initial Gaussian noise of a frozen policy $a = \pi_{\mathrm{dp}}(s,w)$ with
+noise from a learned policy $\pi_\theta^W(w\mid s)$ trained to maximize environment reward.
+\paragraph{Intermediate Steering.} Run the pretrained policy for $t$ steps from random noise, then replace the noise
+component of the intermediate sample with the agent's noise, preserving the clean-action estimate:
+\begin{equation}
+    x_t' = \sqrt{\bar{\alpha}_t}\hat{a} + \sqrt{1-\bar{\alpha}_t}w, \label{eq:ddim_steering}
+\end{equation}
+and for flow matching
+\begin{equation}
+    x_t' = (1-\tau_t)\hat{a} + \tau_t w, \qquad \tau_t = 1-\frac{t}{T}. \label{eq:flow_steering}
+\end{equation}
+At $t=0$ this is initial-noise steering.
+\paragraph{Training.} DPPO: noise-aliased DSRL; action critic $Q^A(s,a)$ by TD, noise critic distilled,
+$\mathcal{L}_{Q^W} = \mathbb{E}[(Q^W(s,x_0,w) - Q^A(s,\pi_{\mathrm{dp}}^t(s,x_0,w)))^2]$; SAC actor on $Q^W$; for $t>0$
+actor and noise critic also see $x_0$. VLAs: DSRL-$\pi_0$ implementation, noise critic trained directly by TD.
+\paragraph{Adaptive Timestep Selection.} Action space = discrete step $t$ + continuous noise $w$,
+$\pi_\theta(t,w\mid o) = \pi_\theta^t(t\mid o)\pi_\theta^W(w\mid o,t)$; shared encoder, categorical head over $T$
+steps, one Gaussian head per step, $w_t = b\tanh(\mu_t(o)+\sigma_t(o)\odot\epsilon)$; critic $Q^W(o,t,w)$; actor
+objective sums over all $t$ weighted by $\pi^t$; separate entropy terms for the discrete and continuous parts.
+
+\subsection{Best-of-$N$ Steering}
+\label{app:bon}
+$y^* = \arg\max_i R(y_i,c)$ over $N$ candidates; intermediate version shares the first $t$ steps and draws $N$
+continuations by re-noising (\cref{eq:ddim_steering,eq:flow_steering}); cost $C(t,N)=t+N(T-t)$ network evaluations.
+
+\subsection{Gradient-Based Steering}
+\label{app:gradient_steering}
+\begin{equation}
+    x_{t+1} = \mathcal{F}_t(x_t,c) - \lambda_t \nabla_{x_t}E(\hat{y}(x_t,c),c), \label{eq:gradient_steering}
+\end{equation}
+energy evaluated on the clean estimate; for flow policies $\hat{a}(x_t,c) = x_t-\tau_t v_\theta(x_t,\tau_t,c)$,
+differentiating through the velocity.
+
+\subsection{OmniGuide Protocol}
+\label{app:omniguide}
+Positional attractor $E(a,s,\mathcal{T}) = \frac{1}{2}\sum_{i=1}^{H}\|p_i(a,s)-p^*(s,\mathcal{T})\|_2^2$ over the
+executed horizon; target = desired object, then 10 cm above the basket once lifted; $\lambda_t$ calibrated per step to
+match the displacement of the generated actions relative to the unguided policy.
+
+\section{Qualitative Results from SD3.5-Medium}
+\label{app:sd35}
+Figure 21\_image\_strip\_sd35.png: frozen SD3.5-Medium ($512\times512$, $T=20$ rectified flow, CFG 4.5,
+\texttt{dual\_warm}), single-step guidance (top) and bounded per-sample optimization of the injected noise (bottom), annotated with warmth
+and ConvNeXt class probability: $t=0$ reward-hacks and destroys the subject, $t=19$ is frozen, $t\in\{8,12\}$ warm and
+photorealistic.
+
+\section{Details of the Protein and Human Motion Experiments}
+\label{app:protein_motion}
+\paragraph{Protein features and guidance.} FrameDiff reverse SDE at noise scale $0.1$. Helix content
+$h=\frac{1}{L-4}\sum_{i}\exp(-(d_{i,i+4}-6.2)^2/2)$; $R_g$ of C$_\alpha$ atoms. Guidance on residue translations;
+energy $-(L-4)h(\hat{y}_t)$ and $L(R_g(\hat{y}_t)-0.975R_g^{\mathrm{twin}})^2$; strengths $300$ (helix), $3$ ($R_g$);
+the $-2.5\%$ $R_g$ request is $0.32$\,\AA{} on average.
+\paragraph{Motion features and guidance.} GaitDynamics window: $150$ frames, $100$\,Hz, $63$ channels. Peak vGRF in
+body weight; speed = mean forward pelvis velocity (body height $1.72$\,m). Guidance at step $t$: $5$ gradient updates
+before the sampling step; squared hinge on vertical force above $85\%$ of the twin's peak; speed energy = squared
+distance to target. Strengths $64$ (vGRF), $16$ (speed). Scored windows: gait-qualifying ($54$--$67\%$).
+Figure guidance\_strength.pdf: optimal timing and early sign reversals do not move with guidance strength.
+\paragraph{Best-of-$N$.} Re-noise the clean estimate to step $t$ with $N$ draws, complete unsteered, keep the closest
+to the request; $N\in\{1,2,4,8,16,32\}$; 3 seeds $\times$ 100 chains (FrameDiff), 5 seeds $\times$ 256 windows (gait).
+\paragraph{Variance profile and prediction.} Numerator of \cref{eq:resolved_variance} from 8 completions of a re-noised
+chain ($64$ FrameDiff chains, $256$ gait chains). With $\sigma_t^2=(1-\rho_f(t))\operatorname{Var}(f)$ and
+$z_t=\delta/\sigma_t$, $p(u,z_t)=\Phi(u+1.25z_t)-\Phi(u+0.75z_t)$ and
+\begin{equation}
+  P_N(z_t)=\mathbb{E}_{u\sim\mathcal{N}(0,1)}\Big[1-\big(1-p(u,z_t)\big)^{N}\Big]. \label{eq:bon_prediction}
+\end{equation}
+For $N=32$ within $4$ points for $R_g$ up to $t=40$; too high by $8$--$16$ points on the helix plateau and up to $26$
+where curves collapse.
+\paragraph{Validity tests.} Retention: re-noise steered backbone and twin to step $30$ with the same noise, complete
+unguided, share of the change that remains vs.\ natural differences. Designable: best TM-score $>0.5$ among 8
+ProteinMPNN sequences folded by ESMFold ($100$ backbones each). Motion: regenerate force channels with kinematics fixed;
+tracking controller on a $70$\,kg, $1.72$\,m human; guidance strength 16, medians over $72$ windows; simulated peak
+$2.00$\,BW unsteered, $1.69$ ($t=3$), $1.98$ ($t=49$); joint-angle error $2.7^\circ$--$2.8^\circ$; kinematic change
+$1.46$ ($t=3$) vs $0.010$ ($t=49$).
+\end{document}

@@ -1,0 +1,67 @@
+% vla_task_window.tex -- DRAFT (2026-12-26, FINAL: all 33 evaluations at n = 200 episodes).
+% Does the intervention window depend on the TASK, within one policy? The robot counterpart of
+% image_window_decomposition.tex (A14), where the task term was the larger of the two.
+% Source: 28 pi0.5 RoboCasa DSRL runs on the matched recipe (TD-clipped critic, action magnitude 1, 300k env
+% steps), re-evaluated at 200 episodes per checkpoint by scripts/exp38/eval_checkpoint.py (jobs e38-eval200k
+% 5319034, parity e38-evalparity2 5280756); analysis scripts/exp38/robot_half_gain.py --source eval200.
+% Log: exp_38_pi05_robocasa_2026-12-21.md, entries 2026-12-25 20:50 .. 2026-12-26 08:55.
+% WHY 200 EPISODES: at the 50 episodes written during training, NO pair of tasks separated -- every pairwise
+% interval contained zero and the honest summary was "we cannot tell". The re-evaluation is evaluation only,
+% no retraining, and it was gated on a parity check: the same checkpoint re-evaluated twice on one GPU
+% reproduces the recorded training-time evaluation episode for episode (identical 50-episode outcome strings).
+% One 200-episode unsteered baseline per task, shared by that task's runs: steering is off in a baseline, so
+% every run of a task estimates the same quantity, and pooling is both cheaper and less noisy than one noisy
+% baseline per run. The bootstrap resamples the shared baseline once per replicate, so its noise is carried.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Within one policy, when steering helps depends on the task -- and on two of five tasks the
+  question does not arise.} $\pi_{0.5}$ on RoboCasa, DSRL over the flow noise at step $k$ of $K=10$, $300$k
+  environment steps per run, $200$ evaluation episodes per checkpoint. Gain is the success rate at $k$ minus
+  the unsteered baseline. The half-gain point is where half the $k=0$ gain is lost, as a fraction $k/K$;
+  intervals are a bootstrap over evaluation episodes.}
+  \label{tab:vla_task_window}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lccccl@{}}
+    \toprule
+    Task & Runs & Gain at $k=0$ & Half-gain $k/K$ & 95\% CI & Behaviour \\
+    \midrule
+    CoffeeSetupMug            & $6$ & $+0.20$ & $0.19$ & $[0.12, 0.30]$ & early window \\
+    OpenStandMixerHead        & $5$ & $+0.24$ & $0.44$ & $[0.33, 0.49]$ & late window \\
+    PickPlaceToasterToCounter & $7$ & $+0.41$ & $0.46$ & $[0.38, 0.54]$ & late window \\
+    TurnOnElectricKettle      & $6$ & $+0.08$ & --     & --             & gain flat in $k$ \\
+    TurnOffStove              & $4$ & $-0.05$ & --     & --             & no gain to time \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% Pairwise differences in half-gain fraction (bootstrap over episodes, tasks resampled independently):
+%   CoffeeSetupMug - OpenStandMixerHead         -0.234  [-0.335, -0.102]  excludes 0
+%   CoffeeSetupMug - PickPlaceToasterToCounter  -0.269  [-0.372, -0.133]  excludes 0
+%   OpenStandMixerHead - PickPlaceToasterToCounter  -0.035  [-0.147, +0.062]  CONTAINS 0
+% So: two groups, NOT an ordering of three. Do not write "the window moves progressively across tasks".
+%
+% The two tasks without a window, with their k=0 gain intervals:
+%   TurnOnElectricKettle  +0.08 [+0.01, +0.15]; gains by k +0.08 / +0.09 / +0.10 / +0.12, which LOOKS like a
+%       rising window but is not: k6 - k0 = +0.04 [-0.04, +0.11]. Real benefit, timing irrelevant.
+%   TurnOffStove          -0.05 [-0.11, +0.02]; gains flat and tiny at every k. The claim here is the UPPER
+%       bound: the benefit is at most +0.02. The 50-episode interval had allowed +0.18.
+%
+% Gain at k=0 also fell for OpenStandMixerHead from +0.34 (50 ep) to +0.24 (200 ep): any number quoted from
+% the training-time evaluations should be re-checked against this table before it is used.
+
+% Proposed text:
+% The same question we asked of image models -- does the window sit at one place, or does it move with what is
+% being asked? -- can be asked inside a single policy. We re-evaluated every $\pi_{0.5}$ RoboCasa checkpoint at
+% $200$ episodes, four times the evaluation used during training, because at $50$ episodes no pair of tasks
+% separated. \Cref{tab:vla_task_window} shows that the window's position is a property of the task:
+% CoffeeSetupMug loses half of its first-step advantage by $k/K = 0.19$ and is actively harmful by $k=8$, while
+% OpenStandMixerHead and PickPlaceToasterToCounter still retain half of theirs past $0.44$, a difference of
+% about a quarter of the chain that excludes zero in both comparisons. The two late tasks do not separate from
+% each other, so we claim a difference between tasks and not an ordering of them. Two further tasks show that
+% the window is not always the right question: on TurnOnElectricKettle steering gives a small but real benefit
+% ($+0.08$, $[+0.01, +0.15]$) that does not depend on $k$ at all, and on TurnOffStove the benefit is at most
+% $+0.02$, with gains indistinguishable from zero at every step. "Steer early" is therefore not a universal
+% prescription even within one policy on one benchmark: on one task it is right, on two it costs accuracy, on
+% one it is irrelevant, and on one there is nothing to steer.

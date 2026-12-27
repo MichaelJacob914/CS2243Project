@@ -40,8 +40,10 @@ from adsrl_pi0.rollout import N_REAL  # noqa: E402  (numpy only)
 # and importing those from the lab filesystem in 12 processes at once made startup take ~10 min.
 NUM_STEPS = 10  # pi0 flow steps (adsrl_pi0.sampler.NUM_STEPS)
 NOISE_DIM = 32  # pi0 action dim; the agent's w is 32-d (decoded over the 50-step horizon by --steer.w_layout)
-HORIZON = {"pi0": 50, "pi05": 10}  # action_horizon of pi0_libero / pi05_libero (checked against the loaded model)
-DEFAULT_QUERY_FREQ = {"pi0": 20, "pi05": 5}  # DSRL-pi0's 20 of 50; openpi's LIBERO eval replans pi0.5 every 5 of 10
+# action_horizon of pi0_libero / pi05_libero / smolvla_libero's chunk_size (checked against the loaded model)
+HORIZON = {"pi0": 50, "pi05": 10, "smolvla": 50}
+# DSRL-pi0's 20 of 50; openpi's LIBERO eval replans pi0.5 every 5 of 10; SmolVLA: exp36 uses 10 (its screens)
+DEFAULT_QUERY_FREQ = {"pi0": 20, "pi05": 5, "smolvla": 10}
 CSV_FIELDS = ["env_steps", "grad_steps", "mode", "wall_s", "success", "n_episodes", "mean_ep_len_success",
               "mean_a_minus_base", "k_entropy", "pi_k_entropy", "k_hist", "train_k_hist", "train_success"]
 
@@ -49,8 +51,9 @@ CSV_FIELDS = ["env_steps", "grad_steps", "mode", "wall_s", "success", "n_episode
 def parse(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--name", default=None)
-    p.add_argument("--model", choices=["pi0", "pi05"], default="pi0",
-                   help="base policy (adsrl_pi0.sampler.MODELS): pi0 needs .venv-pi0, pi05 needs .venv-pi05")
+    p.add_argument("--model", choices=["pi0", "pi05", "smolvla"], default="pi0",
+                   help="base policy (adsrl_pi0.sampler.MODELS): pi0 needs .venv-pi0, pi05 needs .venv-pi05; smolvla "
+                        "(exp36, adsrl_smolvla.policy, LIBERO-Plus suites only) needs the SmolVLA venv + jaxrl2")
     p.add_argument("--logdir_root", default="/n/netscratch/olveczky_lab/Lab/charleszhang/adsrl_runs/exp7")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--suite", default="libero_10")
@@ -118,8 +121,18 @@ def parse(argv=None):
                    help="with --eval_only: evaluate the trained agent on another task (zero-shot transfer), "
                         "--transfer_task of this suite, into eval_transfer_<suite>_t<task>.csv")
     p.add_argument("--transfer_task", type=int, default=None)
+    p.add_argument("--select_n", type=int, default=0,
+                   help="with --eval_only (fixed k): value-guided selection (exp36). Per chunk, N candidate w scored "
+                        "with the run's critic (ensemble mean); the argmax is used. Stochastic eval only, into "
+                        "eval_select_<cand>_N<N>.csv")
+    p.add_argument("--select_cand", choices=["gauss", "actor"], default="gauss",
+                   help="gauss: w ~ N(0, I) clipped to the action magnitude (the base policy's own noise for the "
+                        "lowfreq layout: pure selection, no actor); actor: w from the stochastic actor")
     p.add_argument("--log_every_updates", type=int, default=1000)
     p.add_argument("--max_wall_hours", type=float, default=1e9, help="checkpoint and exit after this long")
+    p.add_argument("--ckpt_every", type=int, default=0,
+                   help="env steps between extra checkpoints between evals (0: only at evals); for preemptible "
+                        "partitions, which give no grace time. Does not change training or the eval schedule.")
     p.add_argument("--use_wandb", type=int, default=1)
     p.add_argument("--wandb_project", default="adsrl")
     p.add_argument("--wandb_group", default="exp7_pi0")
@@ -366,7 +379,15 @@ def main():
         wandb_run.define_metric("env_steps")
         wandb_run.define_metric("*", step_metric="env_steps")
 
-    pi0 = SteeredPi0.load_model(a.model)
+    if a.model == "smolvla":
+        from adsrl_smolvla.policy import SteeredSmolVLA
+
+        pi0 = SteeredSmolVLA.load_model()
+        env_kw = {"obs_format": "smolvla"}
+        assert pi0.num_steps == NUM_STEPS and a.suite.startswith("plus:") and not a.task_ids, "smolvla: LIBERO-Plus"
+    else:
+        pi0 = SteeredPi0.load_model(a.model)
+        env_kw = {}
     assert pi0.horizon == HORIZON[a.model] and pi0.action_dim == NOISE_DIM, (pi0.horizon, pi0.action_dim)
     print(f"[startup] pi0 loaded at {time.time() - t_start:.0f}s", flush=True)
     if a.transfer_suite is not None:  # zero-shot transfer eval of a trained agent (single-task or multi-task) on one task
@@ -381,7 +402,7 @@ def main():
                                      task_onehot=bool(a.task_onehot))
         print(f"[startup] multi-task {a.task_ids}: {venv.prompts}, init states {venv.n_inits}", flush=True)
     else:
-        venv = make_vec_env(a.n_envs, a.task_id, suite=a.suite, seed=a.seed, resize_image=a.resize_image)
+        venv = make_vec_env(a.n_envs, a.task_id, suite=a.suite, seed=a.seed, resize_image=a.resize_image, **env_kw)
     print(f"[startup] {a.n_envs} LIBERO workers up at {time.time() - t_start:.0f}s", flush=True)
     agent = build_agent(a)
     shapes, dtypes = obs_spec(a)
@@ -500,6 +521,42 @@ def main():
         os.replace(tmp, state_path)
         print(f"checkpoint at env_steps={st['env_steps']} ({time.time() - t0:.0f}s)", flush=True)
 
+    if a.eval_only and a.select_n:
+        assert resume and a.mode == "fixed", "--select_n needs a fixed-k checkpoint"
+        sel_rng = np.random.default_rng([a.seed, 789, a.select_n])
+
+        def act_select(batch):
+            obs = agent_input(batch, obs_keys)
+            B, N, D = batch["state"].shape[0], a.select_n, action_dim(a)
+            obs_n = jax.device_put(jax.tree.map(lambda x: np.repeat(np.asarray(x), N, axis=0), obs))
+            if a.select_cand == "gauss":
+                w = np.clip(sel_rng.standard_normal((B * N, D)), -a.action_magnitude, a.action_magnitude)
+                w = w.astype(np.float32)
+            else:
+                _, w, _ = agent.act(obs_n, deterministic=False)
+            q = agent.q_values(obs_n, w).reshape(B, N)
+            w = np.asarray(w, np.float32).reshape(B, N, D)[np.arange(B), q.argmax(1)]
+            probs = np.zeros((B, NUM_STEPS), np.float32)
+            probs[:, a.k] = 1.0
+            return np.full(B, a.k, np.int32), w, probs
+
+        t0 = time.time()
+        eps = run_eval(venv, pi0, agent, act_select, False, seed=a.seed, eval_index=10**6,
+                       eval_episodes=a.eval_episodes, query_freq=a.query_freq, rollout_kw=rollout_kw(a, venv),
+                       train_rng=rng)
+        s = summarize(eps, NUM_STEPS, a.query_freq)
+        path = os.path.join(a.logdir, f"eval_select_{a.select_cand}_N{a.select_n}.csv")
+        new = not os.path.exists(path)
+        with open(path, "a") as f:
+            if new:
+                f.write("env_steps,select_cand,select_n,success,n_episodes,mean_a_minus_base\n")
+            f.write(f"{st['env_steps']},{a.select_cand},{a.select_n},{s['success']:.4f},{s['n_episodes']},"
+                    f"{s['mean_a_minus_base']:.4f}\n")
+        print(f"[select {a.select_cand} N={a.select_n}] env_steps={st['env_steps']} success={s['success']:.3f} "
+              f"({time.time() - t0:.0f}s)", flush=True)
+        venv.close()
+        return
+
     if a.eval_only:
         assert resume, f"--eval_only needs a checkpoint in {ckpt_dir}"
         name = "eval_final.csv" if a.transfer_suite is None else f"eval_transfer_{a.transfer_suite}_t{a.transfer_task}.csv"
@@ -565,6 +622,10 @@ def main():
             evaluate()
             st["next_eval"] += a.eval_every
             checkpoint()
+            st["last_ckpt"] = st["env_steps"]
+        elif a.ckpt_every and st["env_steps"] - st.get("last_ckpt", 0) >= a.ckpt_every:
+            checkpoint()
+            st["last_ckpt"] = st["env_steps"]
         if time.time() - t_start > a.max_wall_hours * 3600:
             print("wall limit reached; checkpointing and exiting", flush=True)
             checkpoint()

@@ -90,17 +90,20 @@ def make_clean_strip():
 
 
 def make_clean_pareto():
-    """Minimalist title-free DiT-XL-2-256 (n=64) Dual-Objective Pareto: Guidance + Fair Image DSRL."""
+    """Minimalist title-free DiT-XL-2-256 (n=64) Dual-Objective Pareto: Guidance + Fair Image DSRL + Best-of-N."""
     base_dir = "/n/netscratch/qianqian_lab/Lab/mgjacob/exp30_image_steering/runs"
 
-    # Load DiT guidance (prod_dual, lam=16)
+    # Load DiT guidance (prod_dual, lam=16) and Best-of-N (prod_dual, N=16)
     g_grp = defaultdict(list)
+    b_grp = defaultdict(list)
     with open(f"{base_dir}/prod_dual/results.csv") as f:
         for r in csv.DictReader(f):
             if r["method"] == "base":
                 g_grp[-1].append((-float(r["proxy_energy"]), float(r["cn_src_prob"]) * 100.0))
             elif r["method"] == "guidance" and r["condition"].endswith("_l16.0"):
                 g_grp[int(r["k"])].append((-float(r["proxy_energy"]), float(r["cn_src_prob"]) * 100.0))
+            elif r["method"] == "best_of_n" and r["condition"].endswith(":8"):
+                b_grp[int(r["k"])].append((-float(r["proxy_energy"]), float(r["cn_src_prob"]) * 100.0))
 
     # Load Fair Image DSRL (prod_dsrl_fair, dual_warm)
     d_grp = defaultdict(list)
@@ -114,40 +117,47 @@ def make_clean_pareto():
         return a[:, 0].mean(), a[:, 1].mean()
 
     bx, by = mean_xy(g_grp[-1])
-    g_ks = [0, 4, 8, 12, 16, 19]
-    gx, gy = zip(*[mean_xy(g_grp[k]) for k in g_ks])
-
-    d_ks = [0, 4, 8, 12, 16, 19]
-    dx, dy = zip(*[mean_xy(d_grp[k]) for k in d_ks])
+    ks = [0, 4, 8, 12, 16, 19]
+    gx, gy = zip(*[mean_xy(g_grp[k]) for k in ks])
+    dx, dy = zip(*[mean_xy(d_grp[k]) for k in ks])
+    nx, ny = zip(*[mean_xy(b_grp[k]) for k in ks])
 
     fig, ax = plt.subplots(figsize=(6.6, 4.4))
 
     ax.plot(gx, gy, color="#4A6FA5", marker="s", markersize=7, lw=2.3, label="Gradient Guidance", zorder=3)
     ax.plot(dx, dy, color="#E05A2B", marker="o", markersize=7, lw=2.3, label="Image DSRL (Black-Box RL)", zorder=4)
-    ax.scatter([bx], [by], color="#111111", marker="*", s=150, zorder=5, label="Unsteered Base")
+    ax.plot(nx, ny, color="#2A8C7A", marker="^", markersize=7.5, lw=2.3, label="Best-of-N (N = 8)", zorder=4)
+    ax.scatter([bx], [by], color="#111111", marker="*", s=160, zorder=5, label="Unsteered Base")
 
     # Clean non-overlapping t annotations
-    g_off = {0: (-6, 8), 4: (8, -12), 8: (8, 5), 12: (7, 7), 16: (-26, -13), 19: (-26, 7)}
-    for k, x, y in zip(g_ks, gx, gy):
-        if k in (0, 4, 8, 12, 19):
+    g_off = {0: (-6, -15), 4: (8, -10), 8: (8, 4), 12: (5, -14), 19: (-34, -8)}
+    for k, x, y in zip(ks, gx, gy):
+        if k in g_off:
             ox, oy = g_off[k]
             ax.annotate(f"t={k}", (x, y), textcoords="offset points", xytext=(ox, oy),
-                        fontsize=9.5, fontweight="bold", color="#355582")
+                        fontsize=9.2, fontweight="bold", color="#355582")
 
-    d_off = {0: (-26, 8), 4: (-16, 9), 8: (8, -3), 12: (8, -8), 16: (-16, -16), 19: (-28, -14)}
-    for k, x, y in zip(d_ks, dx, dy):
-        if k in (0, 4, 8, 12, 16):
+    d_off = {0: (-26, 8), 4: (-16, 9), 8: (8, -3), 12: (8, -8), 16: (-4, -17)}
+    for k, x, y in zip(ks, dx, dy):
+        if k in d_off:
             ox, oy = d_off[k]
             ax.annotate(f"t={k}", (x, y), textcoords="offset points", xytext=(ox, oy),
-                        fontsize=9.5, fontweight="bold", color="#B8431B")
+                        fontsize=9.2, fontweight="bold", color="#B8431B")
+
+    n_off = {0: (6, 4), 4: (-8, 8), 8: (-8, 8)}
+    for k, x, y in zip(ks, nx, ny):
+        if k in n_off:
+            ox, oy = n_off[k]
+            ax.annotate(f"t={k}", (x, y), textcoords="offset points", xytext=(ox, oy),
+                        fontsize=9.2, fontweight="bold", color="#1E6B5D")
 
     # Subtle "Better" arrow in top-right
-    ax.annotate("Better ↗", xy=(1.22, 70), fontsize=10, fontweight="bold", color="#555555", ha="right")
+    ax.annotate("Better ↗", xy=(1.22, 72), fontsize=10, fontweight="bold", color="#555555", ha="right")
 
     ax.set_xlabel("Style Reward: Warmth  mean(R − B)  →", fontsize=11, fontweight="medium", color="#333333", labelpad=8)
     ax.set_ylabel("Subject Intact: ConvNeXt Class (%)  →", fontsize=11, fontweight="medium", color="#333333", labelpad=8)
     ax.set_xlim(0.15, 1.32)
-    ax.set_ylim(-4, 76)
+    ax.set_ylim(-4, 79)
     ax.set_yticks([0, 20, 40, 60])
     ax.set_yticklabels(["0%", "20%", "40%", "60%"], fontsize=10, color="#555555")
     ax.grid(True, linestyle="--", alpha=0.35, color="#AAAAAA", zorder=0)
@@ -155,11 +165,18 @@ def make_clean_pareto():
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_color("#CCCCCC")
     ax.spines["bottom"].set_color("#CCCCCC")
-    ax.legend(frameon=True, facecolor="white", edgecolor="#DDDDDD", fontsize=9.8, loc="lower left")
+    ax.legend(frameon=True, facecolor="white", edgecolor="#DDDDDD", fontsize=9.2,
+              loc="center left", bbox_to_anchor=(0.01, 0.44))
 
     plt.tight_layout()
-    for d in (OUT_DIR, SLIDES_DIR, ART_DIR):
-        p = os.path.join(d, "slide_image_pareto.png")
+    latex_dir = "/n/home12/mgjacob/steering-timing-poc-20261021/adsrl_window/report/latex_figures_final"
+    for d, fname in [
+        (OUT_DIR, "slide_image_pareto.png"),
+        (SLIDES_DIR, "slide_image_pareto.png"),
+        (ART_DIR, "slide_image_pareto.png"),
+        (latex_dir, "22_image_pareto_dit.png"),
+    ]:
+        p = os.path.join(d, fname)
         fig.savefig(p, dpi=220, bbox_inches="tight", facecolor="white")
         print("Saved:", p)
     plt.close(fig)

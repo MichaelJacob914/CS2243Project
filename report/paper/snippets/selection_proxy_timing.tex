@@ -1,0 +1,73 @@
+% selection_proxy_timing.tex -- DRAFT (2026-12-25). For sec:robotics_bon, next to the Best-of-N paragraph.
+% Found during the 12-25 snippet-vs-draft pass: the draft's LIBERO-Object sentence at l.510 says the geometric
+% attractor is "aligned with task completion and harder to hack than the jerk proxy", with no collapse at t = 0 as
+% N grows. Our newer RoboCasa measurement with the same energy family says the opposite ON THAT TASK: selection at
+% k = 0 collapses success. Both can be true; this snippet states both and gives the rule that separates them.
+% Source: exp_38_pi05_robocasa_2026-12-21.md, G9 (12-24 03:00) and the bonr0 control (12-24 04:30); G5/G6 for the
+% gradient column. pi0.5 on RoboCasa365 PickPlaceToasterToCounter, 100 held-out scenes, the OmniGuide attraction
+% energy to the target, 10 flow steps, best of 8 re-noised candidates at step k.
+% ACTION FOR THE USER: either the l.510 sentence loses "harder to hack", or it gains the qualifier below.
+% 12-25 15:30 CORRECTION to an earlier note here: the LIBERO-Object numbers ARE available. They are printed on
+% report/latex_figures_final/14_bon_pi05_omniguide.png (the file fig:vla_omniguide_bon should point at; see
+% missing_figures.tex): base 62%, and best-of-N success 71 / 71 / 67% at t = 0 / 5 / 9 for N = 8 and
+% 81.1 / 80.0 / 80.0 / 76.2 / 68.8% at t = 0 / 2 / 5 / 7 / 9 for N = 16. They are quoted in the comparison below.
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{Selection on a proxy energy hurts exactly where the noise has the most authority}
+  ($\pi_{0.5}$, RoboCasa365 \texttt{PickPlaceToasterToCounter}, $100$ held-out scenes, best of $8$ re-noised
+  candidates at flow step $k$, scored by the same OmniGuide attraction energy the gradient column steers on).
+  Dispersion is the mean distance between the executed chunk and the unsteered one, a measure of how much
+  the candidates differ at that step.}
+  \label{tab:selection_proxy_timing}
+  \begin{tabular}{lcccc}
+    \toprule
+    Condition & Success & Lifted & Dispersion & $p$ vs base \\
+    \midrule
+    Unsteered                      & $0.34$ & $0.90$ & --      & -- \\
+    Random pick of $8$ (control)   & $0.36$ & $0.91$ & $0.158$ & $0.83$ \\
+    \midrule
+    Best-of-$8$ at $k=0$           & $0.11$ & $0.37$ & $0.223$ & $0.0001$ \\
+    Best-of-$8$ at $k=3$           & $0.17$ & $0.52$ & $0.186$ & $0.002$ \\
+    Best-of-$8$ at $k=6$           & $0.41$ & $0.87$ & $0.074$ & $0.19$ \\
+    Best-of-$8$ at $k=9$           & $0.41$ & $0.91$ & $0.017$ & $0.23$ \\
+    \midrule
+    One gradient step at $k=9$     & $0.62$ & $0.92$ & $0.048$ & $<0.001$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% --- proposed text, for sec:robotics_bon ---
+% \paragraph{Early selection amplifies whatever the proxy gets wrong.}
+% Best-of-$N$ needs an energy to rank candidates by, and on a robot that energy is rarely the task reward. When it is
+% a proxy, the timing result reverses: on \texttt{PickPlaceToasterToCounter} selection on the OmniGuide attraction
+% energy \emph{lowers} success from $0.34$ to $0.11$ at $k=0$ and to $0.17$ at $k=3$, and is neutral at $k=6$ and
+% $k=9$ (\cref{tab:selection_proxy_timing}). The failure is not the selector: picking uniformly at random among the
+% same eight candidates leaves success at base ($0.36$). It is reward hacking, and the failing episodes show it --
+% they run to the time limit without ever lifting the object, because the energy is satisfied by reaching the target
+% and says nothing about the grasp.
+% The timing follows the authority of the step. Early candidates differ far more than late ones (dispersion $0.22$ at
+% $k=0$ against $0.02$ at $k=9$), so the same ranking error buys a much larger excursion from the base policy early
+% in the chain. Authority is therefore neutral about sign: at $k=0$ a learned task reward (DSRL) gains the most and a
+% misaligned proxy loses the most, on the same task and the same steps; by $k=9$ neither moves the policy much and a
+% gradient step, which perturbs rather than replaces, is what works.
+% The practical rule is not "select early" but "select early only with an energy you would be willing to optimize".
+% A proxy that is merely correlated with success is safest used late, or used as a gradient rather than as a filter.
+
+% --- how this sits with the LIBERO-Object result (sec:robotics_bon, around fig:vla_omniguide_bon) ---
+% The draft currently reads: "Early and intermediate branching perform comparably and degrade toward late steps,
+% with no collapse at t=0 as N grows---consistent with the geometric attractor being aligned with task completion
+% and harder to hack than the jerk proxy."
+% That is a statement about one benchmark, and the table above is a counter-example with the same energy family on
+% another. Side by side, best of N at the FIRST step, as a multiple of the unsteered rate:
+%   LIBERO-Object, N = 8:  0.71 / 0.62 = 1.15x     toaster, N = 8 (k = 0):  0.11 / 0.34 = 0.32x
+%   LIBERO-Object, N = 16: 0.81 / 0.62 = 1.31x     (more search makes LIBERO-Object better, the toaster worse)
+% The two are consistent if the explanation is alignment rather than the energy's geometric form:
+%   - on LIBERO-Object the base policy's dominant failure IS reaching the moved object (exp19), so the attraction
+%     energy and task success want the same thing, and ranking by it is close to ranking by reward;
+%   - on the toaster the base policy reaches reliably and fails at the grasp and the carry, so the same energy is
+%     satisfied by behaviour that cannot succeed.
+% Proposed amendment to that sentence: keep the LIBERO-Object observation, drop "harder to hack", and add that the
+% attractor survives early branching only where reaching is the binding failure; see
+% \cref{tab:selection_proxy_timing} for a task where it is not.

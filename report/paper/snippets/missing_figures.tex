@@ -1,0 +1,90 @@
+% missing_figures.tex -- DRAFT (2026-12-25). The six figure environments the draft \cref's but does not contain.
+% The draft names five of these PNGs already, in the trailing plain-text "Figures: ..." paragraphs of Sec. 5.1 and
+% app:pi0; they were never turned into figure environments, so every \cref to them dangles.
+%
+% ALL SIX IMAGE FILES EXIST IN THIS TREE, in report/latex_figures_final/ (see its MANIFEST.txt). To build, copy
+% them into Figures/michael_figures/ alongside the draft's other Michael figures; the paths below assume that.
+% Captions were written from the rendered figures, not from memory -- every number quoted below is read off the
+% image itself.
+%
+% ref                      file                                 section
+% fig:vla_adaptive_t       11_rl_adaptive_t_libero.png          Sec. 5.1, l.444
+% fig:vla_omniguide_bon    14_bon_pi05_omniguide.png            Sec. 5.1, l.510 + app:pi0, l.768
+% fig:image_strip          21_image_strip_sd35.png              Sec. 6.1, l.550
+% fig:vla_dsrl_pi0         07b_rl_pi0_libero.png                app:pi0, l.762
+% fig:vla_adaptive_t_pi0   11b_rl_adaptive_t_pi0_libero.png     app:pi0, l.764
+% fig:vla_libero_pro       23_rl_pi05_libero_pro.png            app:pi0, l.766
+%
+% The seventh dangling ref, fig:guidance_strength (l.692, protein / gait appendix), is not ours and has no file here.
+
+% ---------------------------------------------------------------- Sec. 5.1, after l.445
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/11_rl_adaptive_t_libero.png}
+  \caption{\textbf{The step distribution learned by Adaptive $t$ on LIBERO-90 ($\pi_{0.5}$, $T=10$).}
+  Selection frequency over the $10$ flow steps for three tasks. Mass concentrates early---$50\%$, $62\%$ and
+  $66\%$ on $t\in\{0,1,2,3\}$ against the $40\%$ a uniform selector would place there---while mid and late steps
+  keep nontrivial support ($7$--$23\%$ on $t\ge7$). The head therefore prefers early steering without abandoning
+  the rest of the chain, which is consistent with Adaptive $t$ matching but not beating fixed $t=0$.}
+  \label{fig:vla_adaptive_t}
+\end{figure}
+
+% ---------------------------------------------------------------- Sec. 5.1, after l.513
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/14_bon_pi05_omniguide.png}
+  \caption{\textbf{Best-of-$N$ with the OmniGuide geometric attractor ($\pi_{0.5}$, \texttt{LIBERO-Object},
+  $T=10$).} Task success against the branching step $t$, for $N=8$ and $N=16$, above the unsteered base rate of
+  $62\%$. Early and intermediate branching are indistinguishable ($81.1\%$, $80.0\%$ and $80.0\%$ at $t=0,2,5$ for
+  $N=16$) and both degrade late ($76.2\%$ at $t=7$, $68.8\%$ at $t=9$). Raising $N$ from $8$ to $16$ raises success
+  at every step, including $t=0$ ($71\%\!\to\!81.1\%$): selection on this energy does not collapse under more
+  search, in contrast to the misaligned proxy of \cref{tab:selection_proxy_timing}.}
+  \label{fig:vla_omniguide_bon}
+\end{figure}
+
+% ---------------------------------------------------------------- Sec. 6.1, beside fig:image_pareto
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/21_image_strip_sd35.png}
+  \caption{\textbf{Where in the chain a warmth objective can be applied without destroying the subject}
+  (SD3.5-Medium, $T=20$). Top: one gradient-guidance step at $t$; bottom: noise optimization (DSRL) at $t$. Under
+  each panel: the reward change and the fraction of samples whose subject the held-out ConvNeXt classifier still
+  recognizes. At $t=0$ both methods leave the image manifold---guidance returns a flat field ($-1.00$, $0\%$
+  preserved) and DSRL a silhouette ($+0.65$, $54\%$); at $t=19$ neither changes the image appreciably
+  ($+0.37$ / $74\%$ and $+0.27$ / $73\%$, the base value). The usable interventions are the intermediate ones
+  (outlined): $t=8$ and $t=12$ warm the scene while the subject survives.}
+  \label{fig:image_strip}
+\end{figure*}
+
+% ---------------------------------------------------------------- app:pi0, after l.762
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/07b_rl_pi0_libero.png}
+  \caption{\textbf{DSRL on the frozen $\pi_0$ policy across steering steps} (LIBERO-10 tasks \#4, \#6, \#8).
+  Steering improves on the base policy ($83\%$, $88\%$, $74\%$) at every step tried, and initial ($93$, $98$,
+  $99\%$), intermediate ($93$, $98$, $95\%$) and Adaptive-$t$ ($91$, $97$, $94\%$) steering tie within a few
+  points---the $\pi_0$ counterpart of \cref{fig:dsrl_sweep}d.}
+  \label{fig:vla_dsrl_pi0}
+\end{figure}
+
+% ---------------------------------------------------------------- app:pi0, after l.765
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/11b_rl_adaptive_t_pi0_libero.png}
+  \caption{\textbf{The step distribution learned by Adaptive $t$ for $\pi_0$} (LIBERO-10 tasks \#4, \#6, \#8;
+  DCT bound $b=2.5$). As for $\pi_{0.5}$ in \cref{fig:vla_adaptive_t}, mass concentrates on early steps
+  ($51\%$, $59\%$, $63\%$ on $t\le3$ against $40\%$ uniform) while mid and late steps keep nontrivial support
+  ($24$--$29\%$ and $12$--$21\%$).}
+  \label{fig:vla_adaptive_t_pi0}
+\end{figure}
+
+% ---------------------------------------------------------------- app:pi0, after l.767
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{Figures/michael_figures/23_rl_pi05_libero_pro.png}
+  \caption{\textbf{Fixed-step DSRL on LIBERO-Pro} ($\pi_{0.5}$, deterministic success, six tasks). Steering at
+  $t=0$ or $t=3$ lifts every task that has headroom---task~2 goes from $2\%$ to $83\%$ ($t=0$) and $96\%$
+  ($t=3$)---while $t=6$ and $t=9$ give back much of the gain on the tasks where the sweep is steep ($57\%$ and
+  $16\%$ on task~2). Intermediate steering shows no consistent advantage over initial steering on this benchmark.}
+  \label{fig:vla_libero_pro}
+\end{figure}

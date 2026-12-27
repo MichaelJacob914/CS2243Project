@@ -1,0 +1,1 @@
+sh /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/venv-pi05-robocasa/bin/python scripts/exp38/control_authority.py --task CoffeeSetupMug --k0_samples 256 --probe_batch 32 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/k0null_CoffeeSetupMug

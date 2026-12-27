@@ -1,0 +1,66 @@
+% image_window_decomposition.tex -- DRAFT (2026-12-25). A14: what the location of the image steering window is a
+% property OF. Reads after image_stepcount.tex (A10, step count) and image_dimension.tex (A11, state dimension),
+% and subsumes the conditioning result (A12) as one line of its model column.
+% Source: scripts/exp32/half_gain_survey.py (survey + additive_fit + leave_one_out), over the exp32 benchmark
+% runs at K = 20: runs/{dit_t2i, dit_inverse, sd35_t2i, adm_t2i, adm_inverse, admu_t2i, admu_inverse}.
+% No new compute: every cell is from the original benchmark. Log: exp_32_image_benchmarks_2026-12-16.md, 18:05
+% (prediction) and 18:25 (verdict).
+%
+% HONEST FRAMING, to keep if this is edited. The prediction going in was that the task would dominate the model;
+% it does not (median within-model range across tasks 0.223 against 0.198 within-task across models, a ratio of
+% 1.12 where 1.5 was required). The additive decomposition is what the data showed instead, and the claim rests
+% on the leave-one-out number, not on the residuals -- 9 free parameters over 18 cells would make small
+% residuals cheap, but they do not make a held-out cell predictable.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Where the steering window sits is a model term plus an objective term.} Best-of-$8$
+  half-gain point (the chain fraction at which half the first-step advantage is gone), $K=20$, $n=100$ per cell.
+  The ordering of objectives is the same in every model and the models differ by close to a constant offset:
+  fitting $f = \mu + a_\text{model} + b_\text{objective}$ leaves residuals of rms $0.022$ over a total spread of
+  $0.537$, and predicts a held-out cell to within $0.036$ on average against $0.123$ for a grand-mean
+  predictor. Dashes are cells the benchmark does not contain.}
+  \label{tab:image_window_decomposition}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lcccccc@{}}
+    \toprule
+    & \multicolumn{3}{c}{Observation consistency} & \multicolumn{3}{c}{Preference reward} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    Model & Box & SR$\times4$ & Deblur & HPS & PickScore & Aesthetic \\
+    \midrule
+    DiT-XL/2 $256$           & $0.439$ & $0.444$ & $0.445$ & $0.542$ & $0.675$ & $0.817$ \\
+    SD3.5-M $512$            & --      & --      & --      & $0.331$ & $0.431$ & $0.528$ \\
+    ADM $256$, conditional   & $0.279$ & $0.284$ & $0.286$ & --      & --      & -- \\
+    ADM $256$, unconditional & $0.285$ & $0.286$ & $0.286$ & $0.306$ & $0.431$ & $0.534$ \\
+    \midrule
+    Objective effect $b$     & $-0.096$ & $-0.092$ & $-0.092$ & $-0.024$ & $+0.095$ & $+0.209$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% Model offsets a, for the text: DiT-XL/2 +0.137, ADM conditional -0.048, ADM unconditional -0.069,
+% SD3.5-M -0.087; grand mean mu = 0.424.
+
+% --- proposed text, for sec:images, after the step-count and dimension paragraphs ---
+% \paragraph{What the window is a property of.}
+% Perturbing the chain -- its step count, its state dimension, whether the model is conditioned at all -- moves
+% the window very little. That leaves the question of what does set it. Laying out every model and objective the
+% benchmark covers (\cref{tab:image_window_decomposition}), the answer is both, and additively. The ordering of
+% objectives is identical in all four models, the models sit at what is close to a constant offset from one
+% another, and a fit of the form $f = \mu + a_\text{model} + b_\text{objective}$ accounts for a $0.537$ spread
+% with residuals of rms $0.022$. It is not the parameter count doing the work: holding out each cell in turn and
+% predicting it from the other seventeen gives a mean error of $0.036$ of the chain, against $0.123$ for
+% predicting every cell by the grand mean.
+% The objective term is the interpretable one. The three inverse problems agree to within $0.007$ inside every
+% model although they are different degradations -- $4\times$ downsampling, deblurring, box inpainting -- because
+% what they have in common is that the objective is agreement with a fixed observation, which the coarse
+% structure of the sample settles early. The preference rewards come later, and in order of how little they
+% depend on what the image depicts: HPS, then PickScore, then aesthetic quality, which is the latest by a wide
+% margin. The practical form of this is a measurement protocol rather than a constant: calibrate the window once
+% per model and once per objective, and the pair you have not run is predictable to within about $0.04$ of the
+% chain.
+% The model term is real and stable but we do not resolve what produces it, since each model differs from the
+% others in architecture, pixel versus latent space, guidance scale and training data at once. One of those we
+% can rule out: the conditional and unconditional ADM checkpoints sit $0.021$ apart, the smallest gap in the
+% column, so the presence of conditioning is not it.

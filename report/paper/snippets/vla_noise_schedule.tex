@@ -1,0 +1,93 @@
+% ---------------------------------------------------------------------------------------------------------------
+% W1: the robot steering window is a NOISE LEVEL, not a position along the chain.
+% Source: exp_38_pi05_robocasa_2026-12-21.md, entries 2026-12-26 12:10 (prediction), 12:20 (gate replaced),
+%         12:45 (first verdict), 13:45 (all five tasks + bootstrap).
+% Numbers: scripts/exp38/w1_summary.py (stdlib; prints the table below verbatim).
+% Probe: scripts/exp38/control_authority.py --shift; sampler: adsrl_pi0/sampler.py shifted_times.
+%
+% WHY THIS EXPERIMENT EXISTS -- read before editing the text.
+% Our earlier robot evidence varied the number of sampler steps K (5 / 10 / 20) and concluded that the window
+% belongs to the noise level. On a uniform Euler grid t = 1 - k/K exactly, so "a fixed noise level" and "a fixed
+% chain fraction" are the SAME prediction under any change of K: that experiment excludes the step index and
+% nothing more. The same degeneracy affects the image step-count experiment (see image_stepcount.tex). Separating
+% the two needs a change of the schedule's SHAPE, which is what this table reports. Do not cite the K-sweep as
+% evidence for the noise level; cite this.
+% ---------------------------------------------------------------------------------------------------------------
+
+\begin{table}[t]
+\centering
+\caption{\textbf{The steering window of a flow-matching robot policy is a noise level, not a position along the
+chain.} Control authority $O(k)$ --- the share of the executed action chunk's variance still produced by noise
+injected at step $k$ --- measured for $\pi_{0.5}$ on five RoboCasa tasks, on the policy's own uniform sampler grid
+and on a shifted grid ($t = su/(1+(s-1)u)$, $s=3$, the standard flow-matching inference reparameterization) that
+places the same step index at a different noise level. We report the noise level at which $O$ falls to $0.5$.
+If the window were a fixed chain fraction, the shift would move it by the amount in the last column; if it is a
+noise level, by zero. Intervals are $95\%$ bootstrap over the $30$ probe states, which are identical across the
+two grids by construction.}
+\label{tab:vla_noise_schedule}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Task & States & \multicolumn{2}{c}{$t$ at $O=0.5$} & $\Delta$ (shifted $-$ own) & Chain fraction predicts \\
+\cmidrule(lr){3-4}
+ & & own grid & shifted & & \\
+\midrule
+PickPlaceToasterToCounter & 30 & 0.546 & 0.587 & $+0.041$ \; [$+0.013$, $+0.070$] & $+0.237$ \\
+CoffeeSetupMug            & 30 & 0.633 & 0.666 & $+0.034$ \; [$+0.008$, $+0.075$] & $+0.205$ \\
+OpenStandMixerHead        & 29 & 0.643 & 0.714 & $+0.071$ \; [$+0.048$, $+0.098$] & $+0.201$ \\
+TurnOnElectricKettle      & 30 & 0.561 & 0.636 & $+0.075$ \; [$+0.029$, $+0.114$] & $+0.232$ \\
+PickPlaceCounterToStove   & 30 & 0.604 & 0.629 & $+0.024$ \; [$+0.005$, $+0.054$] & $+0.217$ \\
+\midrule
+\textbf{Pooled} & & & & $\mathbf{+0.049}$ \; [$+0.021$, $+0.082$] & $+0.218$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---- Proposed text (§5, after the authority paragraph) ------------------------------------------------------
+% A window has to be expressed in some unit, and the obvious candidates -- the step index, the fraction of the
+% chain already traversed, and the noise level -- cannot be told apart on a policy's own sampler, where all three
+% are the same number read three ways. We separate them by changing the shape of the sampler's time grid while
+% holding the checkpoint, the states and the injected-noise parameterization fixed, so that a given step index now
+% sits at a different noise level. Table~\ref{tab:vla_noise_schedule} reports the result on five RoboCasa tasks.
+% The window moves by about two of ten steps in index (on PickPlaceToasterToCounter, from step $4.5$ to step
+% $6.3$) and by $+0.049$ $[+0.021, +0.082]$ in noise, against the $+0.218$ a fixed chain fraction would require.
+% Every task excludes the chain-fraction reading, and the pooled interval misses it by more than twice its own
+% width. The practical form of the prescription is therefore "intervene while the noise level is above about
+% $0.55$ for this policy", which transfers across samplers, and not "intervene during the first half of the
+% chain", which does not.
+%
+% The residual is small but systematic: all five tasks drift in the same direction, and the same drift of the same
+% size appears when the step count is changed instead of the schedule (from $5$ to $20$ steps, $+0.07$ and $+0.13$
+% on two tasks). Both are the same effect of step density. Where the steps are fine, a single injected draw
+% replaces a smaller share of the remaining stochasticity, so authority is lost at a slightly higher noise level;
+% where they are coarse it survives slightly further. The shifted grid is the finer one in the range where these
+% windows sit, and the $20$-step grid is finer than the $5$-step grid everywhere, so both move the crossing up by
+% the same few hundredths. We therefore state the result as a noise level up to a schedule drift of about $0.05$,
+% rather than as an exact invariance.
+% --------------------------------------------------------------------------------------------------------------
+
+% ---- Objections, pre-written --------------------------------------------------------------------------------
+% (1) "The shifted sampler is a different model." It is the same checkpoint and the same ODE, integrated on a
+%     different time grid -- the grid Stable Diffusion 3.5 ships by default for its own flow model. The probe
+%     states are generated by the policy's own uniform sampler in every condition, so both grids are measured on
+%     identical states.
+% (2) "Authority is not performance." Correct, and stated as such: this table is the mechanism. The outcome test
+%     (W2) trains DSRL under the shifted grid at the steps where the two hypotheses differ most and is reported
+%     separately; its prediction and decision rule were written before it was launched.
+% (3) "Did the knob do anything?" Gate G3 in scripts/exp38/w1_gate.py: shift 3 changes the sampled chunk by
+%     $1.5\times10^{-2}$ mean absolute, and gate G2 recovers the injected noise level from the samples themselves,
+%     $|t_{\text{measured}} - t_{\text{grid}}| \le 2.4\times10^{-8}$ at every step tested on both grids.
+% (4) "Why not the first gate's parity check?" It compared two bf16 JIT compilations and failed; the control run
+%     next to it shows two compilations of the SAME grid differ by $3.9\times10^{-3}$, the size it was reading.
+%     The bar was replaced by G2 above, which is immune to that, and the replacement was written before the
+%     retest ran (exp_38, 12:20).
+% --------------------------------------------------------------------------------------------------------------
+
+% ---- Figure -------------------------------------------------------------------------------------------------
+% report/paper/Figures/michael_figures/24_w1_noise_schedule.{pdf,png} (scripts/exp38/fig_w1_shift.py):
+% ten panels, the five tasks x the two readings of the same two probes. Top row: authority against the noise
+% level, where the two grids lie on top of each other. Bottom row: the same curves against the chain fraction,
+% where they separate by about a fifth of the chain in every task. Ticks mark the O = 0.5 crossings of
+% tab:vla_noise_schedule. Suggested caption: "The same two measurements, read in two units. Steering authority
+% is a function of the noise level (top), not of how far along the sampler has come (bottom)."
+% --------------------------------------------------------------------------------------------------------------

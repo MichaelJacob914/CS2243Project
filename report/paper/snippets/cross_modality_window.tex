@@ -1,0 +1,84 @@
+% ---------------------------------------------------------------------------------------------------------------
+% The cross-modality synthesis: every window we measured, in one unit (log-SNR), images and robots together.
+% Sources, all already in the tree -- this snippet adds no new measurement, only the common unit:
+%   images  scripts/exp32/a17_logsnr_recode.py (the 18 A14 cells; half-gain of the k=0 steering gain per
+%           model x objective, re-expressed in log-SNR). Flow: logSNR = 2 log((1-sigma)/sigma); VP:
+%           logSNR = log(alphabar/(1-alphabar)). Both are log of (signal/noise)^2, so they are comparable.
+%   robots  scripts/exp38/robot_half_gain.py --source eval200 (pi0.5 RoboCasa365, DSRL, 200 episodes per point,
+%           half-gain chain fraction f with its bootstrap interval). The sampler grid is uniform, so the noise
+%           level at step k is t = 1 - k/K and logSNR = 2 log(f / (1 - f)).
+% Companions: vla_noise_schedule.tex (the unit is right), vla_model_window.tex (the level is per-policy),
+%             image_window_decomposition.tex (A14: model term + objective term, in the image modality).
+% ---------------------------------------------------------------------------------------------------------------
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Every steering window we measured, in one unit.} The log-SNR at which half of the benefit of
+steering at the start of the chain has been lost, for four image models across six objectives and for a robot
+policy across three tasks. Lower means the window stays open later into the chain. The robot points fall inside
+the image range rather than beside it: what is being steered toward moves the window more than which model or
+which modality it is.}
+\label{tab:cross_modality_window}
+\small
+\begin{tabular}{llc}
+\toprule
+Model & Objective & Half-gain log-SNR (nats) \\
+\midrule
+DiT-XL/2 & aesthetic            & $+1.59$ \\
+DiT-XL/2 & PickScore            & $-0.17$ \\
+DiT-XL/2 & HPSv2.1              & $-1.51$ \\
+DiT-XL/2 & deblur / sr4 / box   & $-2.53$ / $-2.54$ / $-2.60$ \\
+SD3.5-M  & aesthetic            & $-1.75$ \\
+SD3.5-M  & PickScore            & $-2.57$ \\
+SD3.5-M  & HPSv2.1              & $-3.46$ \\
+ADM (uncond.) & aesthetic       & $-1.59$ \\
+ADM (uncond.) & PickScore       & $-2.69$ \\
+ADM (uncond.) & HPSv2.1         & $-4.21$ \\
+ADM (uncond.) & deblur / sr4 / box & $-4.48$ / $-4.48$ / $-4.49$ \\
+ADM (cond.)   & deblur / sr4 / box & $-4.48$ / $-4.51$ / $-4.57$ \\
+\midrule
+$\pi_{0.5}$ RoboCasa365 & PickPlaceToasterToCounter & $-0.32$ \; [$-0.98$, $+0.32$] \\
+$\pi_{0.5}$ RoboCasa365 & OpenStandMixerHead        & $-0.48$ \; [$-1.42$, $-0.08$] \\
+$\pi_{0.5}$ RoboCasa365 & CoffeeSetupMug            & $-2.90$ \; [$-3.98$, $-1.69$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---- Proposed text (§7 Discussion, or the end of §6) ---------------------------------------------------------
+% Putting both modalities in one unit is now possible, because each has been measured against the experiment that
+% identifies the unit: changing the schedule's shape while holding the model fixed leaves the window at the same
+% noise level in images (Sec.~X) and in robot policies (Table~\ref{tab:vla_noise_schedule}), while moving it by a
+% fifth of the chain when read as a step index or a chain fraction. Table~\ref{tab:cross_modality_window} collects
+% every window we measured on that scale.
+%
+% Three things are visible in it, and a fourth is not.
+% First, the windows span about six nats, from $+1.6$ to $-4.6$: there is no single moment at which steering stops
+% working, and a prescription of the form "steer during the first half" has no modality-independent content.
+% Second, the ordering is by objective far more than by model. Objectives that have to match a measurement ---
+% the inverse problems --- close latest, at $-4.5$ on ADM and $-2.6$ on DiT, because the correction has to keep
+% being applied; diffuse preference objectives close earliest ($+1.6$ for aesthetic on DiT); learned preference
+% rewards and robot task success sit between. The additive fit over the image cells puts the objective spread at
+% $3.4$ nats against a model spread of $2.4$ (Sec.~X).
+% Third, the robot points land inside the image range, not beside it. A robot policy steered toward task success
+% behaves like an image model steered toward a learned preference reward, which is what the "aligned reward"
+% reading predicts and the modality-specific reading does not.
+% What is NOT visible is any clean constant: the two $\pi_{0.5}$ tasks that halve near $-0.4$ and the one that
+% halves near $-2.9$ come from one checkpoint and one reward family, so even holding model, modality and reward
+% type fixed leaves a two-and-a-half nat spread across tasks. The practical reading stays the one the per-policy
+% table gives: measure the curve for the policy and the objective at hand; the unit, not the number, is what
+% transfers.
+% --------------------------------------------------------------------------------------------------------------
+
+% ---- Caveats, pre-written ------------------------------------------------------------------------------------
+% (1) The criterion is the same in both modalities (half of the k = 0 steering gain lost) but the measured
+%     quantity is not the same thing: an image reward against a success rate. The table compares WHERE each
+%     halves, never the sizes of the gains.
+% (2) The robot interval is a bootstrap over 200-episode evaluations; the image cells are 100-200 items with no
+%     interval in this table (their paired intervals are in image_window_decomposition.tex and
+%     image_conditioning.tex). Do not read the image column as if it were as precise as it looks.
+% (3) Two of the five RoboCasa tasks are absent on purpose: on TurnOnElectricKettle and TurnOffStove there is no
+%     measurable gain at k = 0, so there is no window to locate (vla_task_window.tex).
+% (4) log-SNR is a monotone relabelling of the noise level within one schedule family; it is not a claim that the
+%     two parameterizations are physically identical. It is used because it is the one scale on which a
+%     flow model and a variance-preserving model can be read side by side.
+% --------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,1 @@
+--task PickPlaceCounterToStove --energy reach --n_envs 7 --pos_scale 0.01124 --full_jacobian 1 --conditions base k9:2560 k0:2560 all:256 k5:2560 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/guidance_full_stove

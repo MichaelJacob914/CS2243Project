@@ -1,0 +1,77 @@
+% A10 (2026-12-25): step-count invariance of the image steering window.
+% Source: scripts/exp32/run_bench.py --K (new), scripts/exp32/slurm/a10_stepcount.sbatch, job e32-a10 5072524;
+%   analysis scripts/exp32/a10_stepcount_table.py; log exp_32_image_benchmarks_2026-12-16.md (2026-12-25).
+% Design: DiT-XL/2 + PickScore (latent, preference reward) and ADM-256 + 4x super-resolution (pixel, inverse
+%   problem) at K = 10 and K = 50 sampling steps, against the existing K = 20 benchmark. Best-of-8 and a single
+%   guidance step at relative strength .15; n = 50 items (K = 20 reference: n = 100), gains paired per item
+%   against that item's own unsteered sample. The k grid sits at the same chain fractions at every K.
+% PENDING (user): whether this goes in sec:images or the appendix; two cells only (chosen to bracket the A9
+%   table: latest tau_var and earliest tau_var); one strength.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Steering time is a chain fraction, not a step index.} Both benchmarks re-run at $K=10$ and
+  $K=50$ sampling steps against the $K=20$ setting of \cref{tab:image_methods_timing}. All times are chain
+  fractions $t/T$: the Best-of-$8$ half-gain point and the best single guidance step move by at most $0.07$ and
+  $0.10$ against the $K=20$ setting across a $5\times$ change in step budget. A fixed \emph{step} would instead place the $K=50$ half-gain at
+  $0.27$ (DiT) and $0.11$ (ADM).}
+  \label{tab:image_stepcount}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}llccc@{}}
+    \toprule
+    Model, objective & $K$ & BoN-$8$ best $t/T$ & BoN half-gain $t/T$ & best guide $t/T$ (gain) \\
+    \midrule
+    DiT, PickScore & $10$ & $0.00$ & $0.61$ & $0.80$ ($+1.03$) \\
+                   & $20$ & $0.20$ & $0.68$ & $0.90$ ($+1.05$) \\
+                   & $50$ & $0.00$ & $0.73$ & $0.90$ ($+0.99$) \\
+    \midrule
+    ADM, sr$4$ (dB) & $10$ & $0.00$ & $0.30$ & $0.40$ ($+8.21$) \\
+                    & $20$ & $0.00$ & $0.28$ & $0.40$ ($+8.23$) \\
+                    & $50$ & $0.10$ & $0.36$ & $0.50$ ($+7.22$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% --- proposed text, for sec:images (after the tab:image_methods_timing paragraph) ---
+% \paragraph{The window is a fraction of the chain.}
+% Every timing above is reported as a chain fraction, which presumes the window scales with the step budget rather
+% than sitting at a fixed step index.
+% We test this directly by re-running two cells at $K=10$ and $K=50$ against the $K=20$ benchmark
+% (\cref{tab:image_stepcount}), placing the step grid at the same fractions at each $K$.
+% Both timings hold. The Best-of-$8$ half-gain point moves from $0.61$ to $0.73$ on DiT and from $0.30$ to $0.36$
+% on ADM (item-bootstrap $95\%$ intervals $[0.56,0.69]$, $[0.64,0.72]$, $[0.67,0.79]$ and $[0.21,0.38]$,
+% $[0.24,0.34]$, $[0.29,0.45]$), and the best single guidance step moves by at most one grid point
+% ($0.80$--$0.90$ on DiT, $0.40$--$0.50$ on ADM).
+% The fraction is nearly, not exactly, invariant: on DiT the half-gain point drifts monotonically later with $K$,
+% about $+0.06$ per $2.5\times$, which is at the edge of what these intervals resolve; ADM shows no resolved drift.
+% Fixed-step behaviour is excluded by a wide margin: it would put the $K=50$ half-gain at $0.27$ and $0.11$
+% respectively, against the measured $0.73$ and $0.36$.
+% The whole guidance curve, not only its peak, is fraction-invariant: on ADM it is negative at $t=0$ for every $K$
+% ($-3.0$ to $-2.6$ dB), crosses zero near $t/T \approx 0.25$, peaks at $0.40$--$0.50$, and decays to
+% $\approx +2$ dB by the end of the chain.
+% Selection behaves the same way at every $K$: Best-of-$8$ is largest over a flat plateau in the first fifth of the
+% chain---the apparent maxima at $t/T = 0.20$ (DiT, $K=20$) and $0.10$ (ADM, $K=50$) are within one standard error
+% of the $t=0$ value---and declines monotonically after it.
+% Only the \emph{size} of the selection gain depends on $K$: on the inverse problem Best-of-$8$ at $t=0$ is worth
+% $+1.04$ dB at $K=10$ against $+1.58$ at $K=20$ (each $\pm 0.15$), since a coarser chain leaves less for
+% resampling to exploit. The timing transfers; the magnitude must be remeasured.
+
+% ---------------------------------------------------------------------------------------------------------
+% ADDED 2026-12-26 after A16 (image_conditioning.tex's companion; log entry 06:15). READ BEFORE MERGING.
+% A16 showed the window sits at a fixed NOISE LEVEL, not at a fixed chain fraction: changing SD3.5's timestep
+% shift moves the half-gain fraction from 0.263 to 0.588 while the sigma at which it closes stays at ~0.79.
+% This table's caption, "Steering time is a chain fraction, not a step index", is still TRUE as written -- it
+% is a statement against the step index, which it excludes by a wide margin -- but it must not be read as
+% evidence that the fraction is the invariant. It is not, and this experiment could not have found that out:
+%
+%   Holding the noise level fixed at its K = 20 value, the half-gain FRACTION this table would predict is
+%     SD3.5 (flow, shift 3):    K=10 0.405   K=20 0.427   K=50 0.441   (shift of 0.036 over a 5x change in K)
+%     DiT / ADM (VP, linear):   K=10 0.390   K=20 0.440   K=50 0.469   (shift of 0.079)
+%   Both are inside this table's own +-0.10 agreement band. Fraction-invariance and noise-invariance make
+%   near-identical predictions when only the step count changes at a FIXED schedule, which is why separating
+%   them needed a schedule change (A16) rather than a step-count change.
+%
+% Suggested caption change: "Steering time is not a step index" (what the data shows), with the text noting
+% that this experiment does not distinguish a fixed chain fraction from a fixed noise level, and pointing at
+% the schedule experiment that does.

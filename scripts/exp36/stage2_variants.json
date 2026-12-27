@@ -1,0 +1,25 @@
+{
+ "libero_spatial": [
+  "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate_view_0_0_100_0_0_initstate_472",
+  "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate_view_0_0_100_0_0_initstate_413",
+  "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate_view_0_0_100_0_0_initstate_311"
+ ],
+ "libero_object": [
+  "pick_up_the_cream_cheese_and_place_it_in_the_basket_view_0_0_100_0_0_initstate_412",
+  "pick_up_the_bbq_sauce_and_place_it_in_the_basket_view_0_0_100_0_0_initstate_324",
+  "pick_up_the_alphabet_soup_and_place_it_in_the_basket_view_0_0_100_0_0_initstate_311"
+ ],
+ "libero_goal": [
+  "put_the_bowl_on_top_of_the_cabinet_view_0_0_100_0_0_initstate_325",
+  "put_the_cream_cheese_in_the_bowl_view_0_0_100_0_0_initstate_457",
+  "open_the_top_drawer_and_put_the_bowl_inside_view_0_0_100_0_0_initstate_394",
+  "open_the_top_drawer_and_put_the_bowl_inside_view_57_15_100_0_0_initstate_0",
+  "open_the_top_drawer_and_put_the_bowl_inside_view_59_0_100_0_0_initstate_0",
+  "push_the_plate_to_the_front_of_the_stove_view_296_15_100_0_0_initstate_0"
+ ],
+ "libero_10": [
+  "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove_view_333_15_100_0_0_initstate_0",
+  "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate_view_0_0_145_0_0_initstate_0",
+  "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_view_354_15_100_0_0_initstate_0"
+ ]
+}

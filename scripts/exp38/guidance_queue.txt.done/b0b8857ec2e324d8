@@ -1,0 +1,1 @@
+--task PickPlaceToasterToCounter --gate --gate_one_jacobian --full_jacobian 1 --n_envs 4 --pos_scale 0.01124 --conditions k3:2560 k6:2560 k9:2560 all:256 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/guidance_gate_dims

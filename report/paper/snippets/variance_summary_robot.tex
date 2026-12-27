@@ -1,0 +1,34 @@
+% Snippet for Fig. variance_summary (c), robot rows (plan item A8). Michael / Claude, 2026-12-24.
+% Proposed: replace the single "Robot control" row with the old row (labelled by its source) plus one row per VLA
+% setting for tau_noise, which we now measure with DSRL at step k in four settings (recipes in App. tab:vla_setups).
+% Source: scripts/exp38/tau_noise_vla.py on results/exp38/u1_points.csv (first linear crossing of half the k=0
+% gain; K = 10). GR00T: exp35, no decline through its last step k = 3 of K = 4, so only a bound.
+% tau_grad for pi0.5 RoboCasa: exp38 G5/G6 (toaster, fixed total strength; the single last step k = 9 is best).
+% tau_var is not re-measured for the VLAs (it needs the objective-variance curve rho_f, not action variance).
+% Caveats:
+%   - Coarse k grid: LIBERO-Plus points are k = 3, 6, 9, so the crossing is interpolated over 3 steps.
+%   - All tau_noise values use each setting's training budget (pi0.5 RoboCasa 300k). P11 (12-24): at 600k coffee k5
+%     recovers ~40 % of k0's 300k gain (.33 vs base .21), so tau_noise grows with budget (coffee ~.42 with the 600k k5 point, k3 still at 300k).
+%   - pi0.5 RoboCasa and LIBERO-Plus share architecture and noise schedule (K = 10) but not the checkpoint
+%     (different fine-tuning data), the executed horizon (5 vs 10 of 50) or the DSRL recipe (App. tab:vla_setups).
+% Medians over tasks; ranges in the table note.
+      Human motion     & 0.01 & 0.11 & 0.08 \\
+      Images           & 0.19 & 0.55 & 0.20 \\
+      Protein, helix   & 0.32 & 0.57 & 0.30 \\
+      Protein, $R_g$   & 0.43 & 0.78 & 0.90 \\
+      Robot, $\pi_0$ (transport DSRL) & 0.74 & 0.65 & 0.70 \\
+      \quad $\pi_{0.5}$, RoboCasa365   & -- & 0.46 & 0.90 \\
+      \quad $\pi_{0.5}$, LIBERO-Plus   & -- & 0.82 & -- \\
+      \quad SmolVLA, LIBERO-Plus       & -- & 0.74 & -- \\
+      \quad GR00T N1.5, RoboCasa365    & -- & $>0.75$ & -- \\
+% Caption addition:
+% For the four VLA rows, $\tau_{\mathrm{noise}}$ is the median over tasks of the step where DSRL at step $k$ keeps
+% half its $k=0$ gain ($\pi_{0.5}$ RoboCasa365 $0.34$--$0.48$ over three tasks, $\pi_{0.5}$ LIBERO-Plus $0.79$--$0.85$,
+% SmolVLA $0.68$--$0.80$, two tasks each; GR00T keeps its gain through its last step), and $\tau_{\mathrm{grad}}$ is the
+% best single guidance step at fixed total strength (\cref{sec:robotics_grad}).
+%
+% Text addition (Sec. 6, after the table is introduced):
+% For robots, $\tau_{\mathrm{noise}}$ is not a property of the modality: for DSRL at step $k$ it ranges from
+% $0.46$ ($\pi_{0.5}$ on RoboCasa365) to $0.82$ ($\pi_{0.5}$ on LIBERO-Plus; GR00T above $0.75$), and the same architecture and noise schedule give
+% $0.46$ on RoboCasa365 and $0.82$ on LIBERO-Plus. The authority $O(k)$ of \cref{sec:robotics_dsrl}, which needs no
+% training, orders these differences (rank correlation $0.80$ over the $21$ $\pi_{0.5}$ and SmolVLA points).

@@ -69,7 +69,15 @@ def load_pro_task(suite: str, task_id: int):
 
 
 def make_vec_env(n_envs: int, task_id: int, suite: str, **kw):
-    """LiberoVecEnv for a LIBERO suite, ProLiberoVecEnv for a LIBERO-PRO suite (same interface)."""
+    """LiberoVecEnv for a LIBERO suite, ProLiberoVecEnv for a LIBERO-PRO suite, PlusLiberoVecEnv for one LIBERO-Plus
+    task given as suite 'plus:<name>' (env_plus.TASKS) or 'plus:<base suite>:<task name>' (exp36; the base task's 50
+    init states; task_id unused)."""
+    if suite.startswith("plus:"):
+        from adsrl_pi0.env_plus import N_INIT_STATES, TASKS, PlusLiberoVecEnv
+
+        parts = suite.split(":", 2)
+        base, variant = TASKS[parts[1]] if len(parts) == 2 else parts[1:]
+        return PlusLiberoVecEnv(n_envs, base, [(variant, i) for i in range(N_INIT_STATES)], **kw)
     if is_pro_suite(suite):
         return ProLiberoVecEnv(n_envs, task_id, suite=suite, **kw)
     from adsrl_pi0.env import LiberoVecEnv

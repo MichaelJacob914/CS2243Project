@@ -1,0 +1,1 @@
+--task PickPlaceToasterToCounter --n_envs 7 --pos_scale 0.01124 --full_jacobian 0 --conditions base k9:640 k0:640 all:64 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/guidance_ident_toaster

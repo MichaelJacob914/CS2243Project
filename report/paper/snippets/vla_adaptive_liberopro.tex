@@ -1,0 +1,55 @@
+% vla_adaptive_liberopro.tex -- DRAFT (2026-12-25). For sec:robotics_dsrl (the Adaptive-$t$ paragraph) and app:pi0.
+% Found during the 12-25 draft audit. The draft, l.444: "Inspecting the timestep distribution learned by Adaptive $t$
+% on LIBERO-90 shows mass concentrated on early steps while retaining nontrivial mid- and late-step usage", and
+% l.766-767: "We observe the same pattern for pi0 and on LIBERO-Pro". Our own LIBERO-PRO runs (exp17, 12-16/12-17,
+% six completed runs) say the LIBERO-Pro half of that is wrong: the learned distribution stays at chance.
+% This snippet is also the content the draft's missing \cref{fig:vla_libero_pro} was promising.
+% Source: exp_17_libero_pro_2026-12-01.md, section "2026-12-16: adaptive k on LIBERO-PRO" through the 12-17 15:05
+% entry. pi0.5, suite libero_object_temp_x0.3, tasks 2 and 9, DSRL 400k env steps, deterministic eval over 50
+% held-out initial states, three seeds per task. Adaptive-$t$ = the exp12 recipe (rho .5, detached entropy bias).
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{On LIBERO-Pro, learned Adaptive-$t$ neither beats $t=0$ nor learns a timing preference.}
+  $\pi_{0.5}$, DSRL at $400$k environment steps, deterministic success over $50$ held-out initial states, three
+  seeds. The last two columns are the share of the learned step distribution at its final evaluation; with $K=10$
+  flow steps a uniform policy puts $40\%$ in each.}
+  \label{tab:vla_adaptive_liberopro}
+  \begin{tabular}{llccc}
+    \toprule
+    Task & Arm & Success (per seed) & Mass on $t\le3$ & Mass on $t\ge6$ \\
+    \midrule
+    t2 & $t=0$    & $0.82$ / $0.86$ / $0.80$ & --                     & -- \\
+    t2 & Adaptive & $0.86$ / $0.82$ / $0.86$ & $40$ / $45$ / $54\,\%$ & $30$ / $32$ / $28\,\%$ \\
+    \midrule
+    t9 & $t=0$    & $0.88$ / $0.88$          & --                     & -- \\
+    t9 & Adaptive & $0.76$ / $0.80$ / $0.78$ & $43$ / $50$ / $42\,\%$ & $33\,\%$ (s2) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% --- proposed text, replacing the LIBERO-Pro clause of the Adaptive-$t$ paragraph ---
+% \paragraph{A learned step preference appears only where a step is special.}
+% On LIBERO-Pro the picture is different from LIBERO-90. Adaptive-$t$ matches $t=0$ on one task
+% ($0.85$ against $0.83$, three seeds) and costs about ten points on the other ($0.78$ against $0.88$), so it never
+% beats initial-noise steering (\cref{tab:vla_adaptive_liberopro}).
+% The learned distribution over steps is the reason: it stays at chance. Across six completed runs the mass on
+% $t\le3$ is $40$--$54\,\%$ against the $40\,\%$ a uniform policy gives, and five of the six are within five points
+% of chance. The head is not indifferent per state---its conditional entropy over $t$ is $1.44$ and $1.25$ nats
+% against $2.30$ for uniform---but the marginal over states is almost flat, which is what a policy looks like when
+% the choice of step does not matter.
+% This is the behaviour the fixed-$t$ sweep predicts for this setting, where no step is special: with a flat
+% success-versus-$t$ profile the agent has no gradient toward any step, so learning the step buys nothing.
+% It would be tempting to read the learned distribution as a readout of the sweep, and we checked that: it is not.
+% On RoboCasa365, where the sweep declines steeply with $t$, the same head puts $72\%$ of its mass on $t\le3$ on
+% one task and $25\%$ on another, and on GR00T~N1.5 it stays near chance on three tasks of four. Across every
+% setting we measured---$\pi_{0.5}$ on LIBERO-Pro (six runs), $\pi_{0.5}$ on RoboCasa365 (two), GR00T~N1.5 (four)
+% ---Adaptive-$t$ never beats $t=0$, and the distribution it learns varies between tasks without tracking where the
+% gain is. The conclusion is the plain one: learning the step is not worth the machinery, $t=0$ is the default, and
+% it is the fixed-step sweep, not the learned distribution, that identifies a window.
+
+% --- action for the user ---
+% The sentence at l.766-767, "We observe the same pattern for pi0 and on LIBERO-Pro", should keep the pi0 half (not
+% ours, not in this tree) and drop or reverse the LIBERO-Pro half, which these six runs contradict. The claim as it
+% stands would be falsified by our own appendix if both were printed.

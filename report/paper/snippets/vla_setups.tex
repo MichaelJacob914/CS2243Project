@@ -1,0 +1,116 @@
+% vla_setups.tex -- DRAFT (2026-12-24), appendix "VLA steering setups" for the VLA results of Sec. 5.1 / vla_window.tex.
+% Sources: train_adsrl_gr00t.py (docstring, argument defaults), exp_35_gr00t_dsrl_2026-12-17.md (Design, clip tally
+% 12-18), exp_36_libero_plus_2026-12-20.md (P3 setup, SmolVLA setup), exp_38_pi05_robocasa_2026-12-21.md.
+% pi0.5 unclipped pair (2026-12-25 14:45 audit in exp_38): run_info.json q_bound/action_magnitude of
+% CoffeeSetupMug_k5_s1_b1q600 and PickPlaceToasterToCounter_k6_s0_b1q600 (both trainer defaults despite their
+% directory names), their train_log.csv q traces, and the clipped twins CoffeeSetupMug_k5_s0_b1q600 /
+% PickPlaceToasterToCounter_k6_s0_b1q.
+\section{VLA Steering Setups}
+\label{app:vla_setups}
+
+\paragraph{DSRL at flow step $k$.}
+All VLA results train DSRL \citep{wagenmaker2025dsrl}: SAC over the noise of the
+policy's flow sampler, with the task's sparse success reward ($-1$ per executed chunk,
+$0$ and episode end on success). For $k=0$ the agent's noise $w$ is the initial noise.
+For $k>0$ the base noise drives the first $k$ steps, and the clean estimate is
+re-noised with $w$ at step $k$, $x_k=t_k\,w+(1-t_k)\,\hat a$ (in each model's own time
+convention), so that $w\sim\mathcal N(0,I)$ reproduces the unsteered policy at every
+$k$. The agent observes the policy's frozen vision-language features, the robot state
+and, for $k>0$, the base noise; on LIBERO-Plus it also observes the base policy's
+action chunk, as in the LIBERO recipe. Following the low-frequency parameterization of the
+LIBERO experiments, the agent's action replaces the first three DCT modes of each real
+action channel of the noise, bounded by $\tanh$. SAC uses the DSRL-$\pi_0$ settings:
+batch $256$, discount $0.999$, $20$ updates per new chunk, an ensemble of $10$
+Q-functions, $256\times256$ networks, actor learning rate $10^{-4}$, critic and
+temperature $3\cdot10^{-4}$, and Gaussian noise until $500$ transitions are stored.
+Training scenes and evaluation scenes are disjoint; every evaluation uses the same
+$50$ held-out scenes, with the stochastic agent every $50$k environment steps and both
+the stochastic and the deterministic agent at the end. Gains are measured against the
+unsteered policy on the same scenes, pooled over all base evaluations of that task.
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{VLA steering settings.} Flow steps $K$; chunk length (executed actions).}
+  \label{tab:vla_setups}
+  \begin{tabular}{lllll}
+    \toprule
+    & GR00T~N1.5 & $\pi_{0.5}$ & $\pi_{0.5}$ & SmolVLA \\
+    Benchmark & RoboCasa365 & RoboCasa365 & LIBERO-Plus & LIBERO-Plus \\
+    \midrule
+    $K$                 & $4$          & $10$        & $10$        & $10$ \\
+    Chunk (executed)    & $16$ ($16$)  & $50$ ($5$)  & $50$ ($10$) & $50$ ($10$) \\
+    Noise bound         & $1$          & $1$         & $2.5$       & $2.5$ \\
+    TD-target clip      & yes          & yes         & no          & no \\
+    Env.\ steps         & $300$k       & $300$k      & $400$k      & $400$k \\
+    Tasks with gain     & $4$          & $3$         & $2$         & $2$ \\
+    Seeds               & $2$--$3$     & $1$--$2$    & $1$         & $1$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Models and tasks.}
+GR00T~N1.5 and $\pi_{0.5}$ are the RoboCasa365 foundation-model checkpoints (pretrained on its
+$300$ tasks). GR00T is sampled with its $4$ Euler steps;
+DSRL learns on OpenDrawer, CoffeeSetupMug, TurnOnMicrowave and OpenCabinet (not on
+TurnOffStove). $\pi_{0.5}$ uses its $10$ flow steps; DSRL learns on CoffeeSetupMug, PickPlaceToasterToCounter and OpenStandMixerHead
+(the authority profile is also measured on PickPlaceCounterToStove and
+TurnOnElectricKettle). On LIBERO-Plus we use one camera-viewpoint and one
+robot-initial-state variant per model, chosen for low base success ($\pi_{0.5}$:
+$0.14$ and $0.16$; SmolVLA, the public LIBERO checkpoint: $0.20$ and $0.32$). The
+LIBERO-Plus runs use the LIBERO DSRL recipe above unchanged, with the
+JAX agent of DSRL-$\pi_0$; the RoboCasa runs use a PyTorch port of the same agent.
+
+\paragraph{LIBERO-Plus gains by step.}
+\Cref{tab:vla_liberoplus_k} gives the LIBERO-Plus points behind
+\cref{fig:dsrl_window_robocasa}: the gain of DSRL at flow step $k$ over the unsteered
+policy, as a fraction of the gain at $k=0$ on the same variant.
+$\pi_{0.5}$ keeps its whole $k=0$ gain through $k=6$, SmolVLA most of it, and both
+lose it at $k=9$, where the injected noise controls $0.01$--$0.31$ of the executed
+chunk's variance.
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{LIBERO-Plus: DSRL gain ratio by flow step.} Gain at step $k$ over the
+  unsteered policy, divided by the gain at $k=0$; authority $O(k)$ in parentheses.
+  Deterministic agent at $400$k environment steps ($\pi_{0.5}$) and pooled over $350$k and
+  $400$k (SmolVLA), $50$ held-out scenes per evaluation.}
+  \label{tab:vla_liberoplus_k}
+  \begin{tabular}{llccc}
+    \toprule
+    Model & Variant (base) & $k=3$ & $k=6$ & $k=9$ \\
+    \midrule
+    $\pi_{0.5}$ & object, $0.14$   & $1.08$ ($0.98$) & $1.05$ ($0.75$) & $0.39$ ($0.31$) \\
+                & goal, $0.16$     & $0.98$ ($0.95$) & $1.00$ ($0.64$) & $0.21$ ($0.11$) \\
+    SmolVLA     & goal, $0.32$     & $1.58$ ($0.78$) & $0.90$ ($0.26$) & $0.31$ ($0.01$) \\
+                & object, $0.20$   & $0.93$ ($0.81$) & $0.72$ ($0.30$) & $-0.07$ ($0.02$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Critic divergence and the TD-target clip.}
+On GR00T, the unmodified recipe was unstable: the critic diverged (mean $Q$ above the
+largest feasible return, $0$) in $6$ of $8$ runs before $300$k environment steps, at
+every $k$ on at least one task, with onsets between $115$k and $275$k steps, and
+success collapsed to or below the unsteered rate after each onset. We therefore clip
+the TD targets to the feasible return range $[-1/(1-\gamma),\,0]$. This keeps $Q\le0$
+in all $8$ clipped runs, and the clipped run beats its unclipped twin in all $12$
+matched comparisons after the onset of divergence. Before divergence the two runs
+agree within replicate noise. We use the clip for all RoboCasa runs ($\pi_{0.5}$ and
+GR00T) and report the unclipped divergence as a property of DSRL on this benchmark;
+the LIBERO-Plus runs did not diverge and use the unmodified recipe.
+Two $\pi_{0.5}$ RoboCasa runs were launched with the unmodified recipe and extend the
+picture to the second policy. On CoffeeSetupMug at $k=5$ the critic left the feasible
+range between $146$k and $196$k environment steps and the run never recovered: it
+scored $0.00$ at every evaluation from $401$k to $551$k environment steps, against
+$0.20$ unsteered and $0.36$ for its clipped twin at the same $600$k budget. On
+PickPlaceToasterToCounter at $k=6$ it stayed in range for the whole run, reaching
+$0.64$ at $300$k against its clipped twin's $0.42$, and $0.78$ at its full $600$k
+budget against the clipped twin's $0.58$. Both comparisons are matched in budget:
+each clipped twin was continued to $600$k and evaluated there. The clip is therefore a stability
+fix and not a gain: it does not improve on the unmodified recipe where that recipe is
+stable, and it is the difference between a usable run and a diverged one where it is
+not. We report it on that basis.
+% Chunk "(10)" executed on LIBERO-Plus = query_freq 10 (exp17 / exp36); SmolVLA's own n_action_steps is 1.
+% Seeds: pi0.5 RoboCasa seed 1 only for the toaster (P15) and kettle (P16); GR00T TurnOnMicrowave k0 / k3 has 3.

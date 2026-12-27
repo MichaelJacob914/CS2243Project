@@ -70,7 +70,7 @@ def summarize_task(d):
         res[f] = {"mid_median": float(np.nanmedian(mids)), "mid_q25": float(np.nanpercentile(mids, 25)),
                   "mid_q75": float(np.nanpercentile(mids, 75)), "frac_undefined": float(np.isnan(mids).mean()),
                   "logsnr_median": float(np.nanmedian(2 * np.log((1 - t) / t))),
-                  "O_mean": np.nanmean(C, 0).round(3).tolist(), "rule_k": int(np.floor(np.nanmedian(mids))) - 1}
+                  "O_mean": np.nanmean(C, 0).round(3).tolist(), "rule_k": int(np.floor(np.nanmedian(mids))) - 1 if np.isfinite(mids).any() else None}  # None: never opens (e.g. a gripper that never moves)
 
     auths = sorted(glob.glob(f"{d}/auth_*.pkl"))
     if auths:

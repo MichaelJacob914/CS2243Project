@@ -1,0 +1,72 @@
+% exp38 Q6 (images): is every-step guidance necessary? Sources: exp32 runs + exp38 G8 / G10 / G11 / G12 / G13,
+% scripts/exp38/q6_image_table.py --all_windows; notes exp_38_pi05_robocasa_2026-12-21.md (12-23 21:35 .. 12-24).
+% For sec:images, after the warmth paragraph. Steps t = 0..19 (t = 0 noise); "last four" = t 16-19, middle = t 4-11.
+% Not claimed (checked 12-24): (a) the window tracks the measurement's frequency band (G10 falsified it: the late-half
+% share is .28-.39 at x2..x16); (b) a dimensionality effect: D = 4096 (DiT) < 65536 (SD3.5, 512 px) < 196608 (ADM),
+% the same order as the window widths, so D and latent-vs-pixel are confounded in three models.
+\paragraph{Is every-step guidance necessary?}
+Gradient guidance is usually applied at every sampling step. We compare it with
+guidance on a window of steps at the same total strength $\lambda$ (in units of
+$\sqrt{D}$), on two standard objectives: preference rewards (PickScore,
+aesthetic) and measurement consistency for inverse problems ($\times2$--$\times16$
+super-resolution, deblurring; $\sigma_y=0.05$), with $20$ sampling steps
+(\cref{tab:image_window}).
+Neither objective needs every step, but they need different steps.
+
+\begin{table}[h]
+  \centering
+  \small
+  \caption{\textbf{Guidance on a window vs.\ every step}, same total strength.
+  Gain of the best window as a fraction of the every-step gain (above $100\%$:
+  the window is better). Rewards: PickScore, $\lambda=0.15$ unless noted;
+  inverse: PSNR, $\times4$ super-resolution.}
+  \label{tab:image_window}
+  \begin{tabular}{llll}
+    \toprule
+    Objective & Model & Window & Gain vs.\ every step \\
+    \midrule
+    Reward  & DiT-XL/2 (latent)          & last 4  & $132\%$ \\
+            & SD3.5-M (latent, flow)     & last 4  & $147\%$ \\
+            & SD3.5-M, $\lambda=0.45$    & last 8  & $191\%$ \\
+            & ADM (pixel), class-cond.   & last 12 & $107\%$ \\
+            & ADM (pixel), uncond.       & last 12 & $95\%$ \\
+    \midrule
+    Inverse & ADM (pixel)                & middle 8 & $104\%$ \\
+            & DiT-XL/2 (latent)          & middle 8 & $89.5\%$ \\
+            & ADM, all factors           & last 10 & $28$--$39\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textit{Rewards: the last steps suffice.} On DiT-XL/2 (100 classes), the last four
+steps gain $+2.17$ PickScore against $+1.64$ for every-step guidance at
+$\lambda=0.15$, while moving the latent four times less ($0.09$ vs.\ $0.37$).
+The window must widen with strength so that no step receives more than
+$\approx0.05$: one or two steps are best at $\lambda=0.05$ ($+1.40$ vs.\ $+0.72$),
+four at $0.15$, and eight to twelve at $0.45$ ($+2.76$ vs.\ $+2.55$), where the
+last step alone collapses ($-1.51$). The rule replicates on a rectified-flow model
+(SD3.5-Medium, 100 DrawBench prompts) with a larger margin: every-step guidance
+saturates ($+1.48$ at $\lambda=0.15$, $+1.47$ at $0.45$) while the late window
+keeps improving ($+2.18$ with the last four steps, $+2.81$ with the last eight).
+Pixel-space ADM ($256$\,px) needs a wider late window: the last twelve steps match
+or beat every-step guidance ($+5.17$ vs.\ $+4.85$ class-conditional, $+4.43$ vs.\
+$+4.68$ unconditional), the last four recover only $57$--$71\%$, and removing the
+class condition shifts the balance only slightly.
+
+\textit{Inverse problems: the middle steps.} For super-resolution and deblurring on
+ADM, the late half of the schedule recovers only $28$--$39\%$ of the every-step
+gain at every downsampling factor, so the window does not follow the frequency
+band of the measurement. A middle window (steps $4$--$11$) matches or exceeds
+every-step guidance ($\times4$: $+11.3$ vs.\ $+10.9$\,dB; deblurring: $+11.5$ vs.\
+$+11.1$\,dB), and the first four steps alone hurt ($-2.2$\,dB). On DiT-XL/2 the
+first half recovers $96\%$ of the every-step gain, the middle window $89.5\%$ and the
+late half $46\%$.
+
+\textit{Side effects.} The cost in prompt fidelity depends on the model: on DiT the
+late window lowers CLIPScore more than every-step guidance on the aesthetic reward
+($-0.8$ to $-1.6$ vs.\ $-0.1$ to $-1.1$), on SD3.5 less ($-1.15$ vs.\ $-1.44$ at
+$\lambda=0.15$, $-2.23$ vs.\ $-3.07$ at $0.45$). In practice, a reward that scores
+appearance is best guided over the last steps, with the window widened until each
+step receives at most $\approx0.05\sqrt{D}$; a measurement that constrains layout
+is best guided over the middle steps; and no objective we tested is best served by the
+first steps alone.

@@ -42,7 +42,8 @@ def unnormalize_fn(norm_stats, use_quantiles: bool):
 
 def ee_attractor_energy(a_model, unnorm, eef, target, active, n_exec: int, weight=None, pos_scale: float = POS_SCALE):
     """Per-sample energy (B,) of model-space chunks a_model (B, H, A): end-effector waypoints vs target (B, 3), with
-    per-axis weights (B, 3) (None = all axes; (1, 1, 0) = horizontal only)."""
+    per-axis weights (B, 3) (None = all axes; (1, 1, 0) = horizontal only). pos_scale: m per unit action (RoboCasa: see
+    scripts/exp38/robocasa_guidance.py --gate)."""
     a = jnp.clip(unnorm(a_model[:, :n_exec, :3]), -1.0, 1.0)
     X = eef[:, None, :] + pos_scale * jnp.cumsum(a, axis=1)
     w = jnp.ones_like(target) if weight is None else weight
@@ -50,7 +51,8 @@ def ee_attractor_energy(a_model, unnorm, eef, target, active, n_exec: int, weigh
 
 
 def guided_sample_actions(model, observation, x_T, guide_mask, lam, alpha, eef, target, active, weight, unnorm,
-                          n_exec: int, num_steps: int = NUM_STEPS, full_jacobian: bool = True):
+                          n_exec: int, num_steps: int = NUM_STEPS, full_jacobian: bool = True,
+                          pos_scale: float = POS_SCALE):
     """Guided openpi Euler sampler. guide_mask (num_steps,) bool; lam, alpha scalars; eef, target, weight (B, 3);
     active (B,).
     Returns (guided actions, unguided actions from the same x_T) in model space, and per-sample (energy of the
@@ -70,7 +72,7 @@ def guided_sample_actions(model, observation, x_T, guide_mask, lam, alpha, eef, 
         return _velocity(model, observation, prefix_mask, kv_cache, x_t, time)
 
     def energy_sum(a_hat):
-        return jnp.sum(ee_attractor_energy(a_hat, unnorm, eef, target, active, n_exec, weight))
+        return jnp.sum(ee_attractor_energy(a_hat, unnorm, eef, target, active, n_exec, weight, pos_scale))
 
     def guidance(x_t, time, v_t):
         if full_jacobian:
@@ -90,5 +92,5 @@ def guided_sample_actions(model, observation, x_T, guide_mask, lam, alpha, eef, 
 
     applied0 = jnp.zeros(x_T.shape[0], jnp.float32)
     x_g, x_u, _, applied = jax.lax.fori_loop(0, num_steps, step, (x_T, x_T, jnp.float32(1.0), applied0))
-    e = lambda a: ee_attractor_energy(a, unnorm, eef, target, jnp.ones_like(active), n_exec, weight)  # noqa: E731
+    e = lambda a: ee_attractor_energy(a, unnorm, eef, target, jnp.ones_like(active), n_exec, weight, pos_scale)  # noqa: E731
     return x_g, x_u, e(x_g), e(x_u), applied

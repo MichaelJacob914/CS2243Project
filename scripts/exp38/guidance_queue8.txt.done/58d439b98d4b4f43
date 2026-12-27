@@ -1,0 +1,1 @@
+--task CoffeeSetupMug --energy reach --n_envs 7 --pos_scale 0.01124 --full_jacobian 1 --conditions k0:61000 k5:2800 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/guidance_full_coffee

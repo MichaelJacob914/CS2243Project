@@ -16,4 +16,6 @@ def setup_env():
     os.environ.setdefault("OPENPI_DATA_HOME", "/n/netscratch/olveczky_lab/Lab/charleszhang/openpi_cache")
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-    os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", "/n/netscratch/olveczky_lab/Lab/charleszhang/jax_cache_pi0")
+    # Our own scratch (2026-12-20): the old default was a collaborator's directory, which we cannot read and must not
+    # write into; every launcher also sets this explicitly.
+    os.environ.setdefault("JAX_COMPILATION_CACHE_DIR", "/n/netscratch/qianqian_lab/Lab/mgjacob/pi05/jax_cache")

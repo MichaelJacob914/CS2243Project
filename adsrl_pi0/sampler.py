@@ -39,6 +39,18 @@ import numpy as np
 
 NUM_STEPS = 10  # openpi default for pi0 and pi0.5
 
+
+def shifted_times(num_steps: int, shift: float):
+    """The sampler's time grid, t = 1 .. 0 in num_steps + 1 points.
+
+    shift = 1 is openpi's uniform grid (t_j = 1 - j / K) exactly. shift > 1 is the standard flow-matching
+    inference reparameterization (the one SD3.5 ships by default), t = s u / (1 + (s - 1) u) with u = 1 - j / K:
+    the same chain spends more of its steps at high noise. Used to separate "the steering window is a noise
+    level" from "the steering window is a chain fraction", which a uniform grid cannot (exp38 W1).
+    """
+    u = 1.0 - np.arange(num_steps + 1, dtype=np.float64) / num_steps
+    return (shift * u / (1.0 + (shift - 1.0) * u)).astype(np.float32)
+
 # --model name -> (openpi config name, checkpoint). pi0 needs .venv-pi0 (dsrl_pi0/openpi fork); pi05 needs
 # .venv-pi05 (upstream openpi, third_party/openpi_upstream). Checkpoints are cached under OPENPI_DATA_HOME.
 MODELS = {
@@ -66,7 +78,8 @@ def _velocity(model, observation, prefix_mask, kv_cache, x_t, time):
     return model.action_out_proj(suffix_out[:, -model.action_horizon :])
 
 
-def steered_sample_actions(model, observation, x_T, k, w, num_steps: int = NUM_STEPS, return_trajectory: bool = False):
+def steered_sample_actions(model, observation, x_T, k, w, num_steps: int = NUM_STEPS, return_trajectory: bool = False,
+                           shift: float = 1.0):
     """Steered version of openpi `Pi0.sample_actions`.
 
     Args:
@@ -75,6 +88,7 @@ def steered_sample_actions(model, observation, x_T, k, w, num_steps: int = NUM_S
         x_T: (B, H, A) initial noise. w: (B, H, A) steering noise. k: (B,) int steering step in [0, num_steps-1].
         return_trajectory: also return the input state of every step, (num_steps + 1, B, H, A) with entry j the
             state at t_j (entry k is the re-noised state) and the last entry the output (for tests).
+        shift: time-grid shift (see `shifted_times`). 1.0 = openpi's uniform grid and the original code path.
     Returns:
         (B, H, A) actions in normalized model space [, trajectory].
     """
@@ -113,6 +127,29 @@ def steered_sample_actions(model, observation, x_T, k, w, num_steps: int = NUM_S
         return carry[1] >= -dt / 2
 
     x_init = jnp.where(k == 0, w, x_T)
+
+    if shift != 1.0:
+        # Non-uniform time grid (W1): identical arithmetic, but t_j comes from `shifted_times` instead of
+        # accumulating a constant dt. shift == 1.0 keeps the loop above untouched, so every earlier run and
+        # every training job is bit-for-bit unaffected.
+        times = jnp.asarray(shifted_times(num_steps, shift))
+
+        def step_g(j, carry):
+            x_t = carry[0]
+            time, time_next = times[j], times[j + 1]
+            v_t = velocity(x_t, time)
+            x_next = x_t + (time_next - time) * v_t
+            a_hat = x_t - time * v_t
+            x_steer = time_next * w + (1.0 - time_next) * a_hat
+            x_next = jnp.where(k == j + 1, x_steer, x_next)
+            return (x_next, carry[1].at[j + 1].set(x_next)) if return_trajectory else (x_next,)
+
+        if return_trajectory:
+            traj = jnp.zeros((num_steps + 1, *x_init.shape), x_init.dtype).at[0].set(x_init)
+            x_0, traj = jax.lax.fori_loop(0, num_steps, step_g, (x_init, traj))
+            return x_0, traj
+        return jax.lax.fori_loop(0, num_steps, step_g, (x_init,))[0]
+
     if return_trajectory:
         traj = jnp.zeros((num_steps + 1, *x_init.shape), x_init.dtype).at[0].set(x_init)
         x_0, _, _, traj = jax.lax.while_loop(cond, step, (x_init, 1.0, jnp.int32(0), traj))
@@ -197,9 +234,10 @@ class SteeredPi0:
         self.policy = policy
         self.model = model
         self.num_steps = num_steps
+        self.shift = 1.0  # sampler time-grid shift; 1.0 = openpi's uniform grid (see `shifted_times`)
         self.horizon = model.action_horizon
         self.action_dim = model.action_dim
-        self._sample = module_jit_fn(steered_sample_actions, model, static_argnames=("num_steps",))
+        self._sample = module_jit_fn(steered_sample_actions, model, static_argnames=("num_steps", "shift"))
         self._features = module_jit_fn(plain_features, model, static_argnames=("k", "num_steps"))
 
     @classmethod
@@ -210,9 +248,7 @@ class SteeredPi0:
     @classmethod
     def load(cls, config_name: str = "pi0_libero", checkpoint: str = "s3://openpi-assets/checkpoints/pi0_libero"):
         """Same as openpi `policy_config.create_trained_policy`, but keeps a handle on the model."""
-        import openpi.transforms as transforms
         from openpi.models import model as _model
-        from openpi.policies import policy as _policy
         from openpi.shared import download
         from openpi.shared import normalize as _normalize
         from openpi.training import config as openpi_config
@@ -224,20 +260,29 @@ class SteeredPi0:
         data_config = config.data.create(config.assets_dirs, config.model)
         # = openpi.training.checkpoints.load_norm_stats, which upstream can't import without lerobot (dropped in .venv-pi05)
         norm_stats = _normalize.load(ckpt / "assets" / data_config.asset_id)
+        return cls.from_parts(model, data_config.data_transforms, data_config.model_transforms, norm_stats,
+                              data_config.use_quantile_norm, config.policy_metadata)
+
+    @classmethod
+    def from_parts(cls, model, data_transforms, model_transforms, norm_stats, use_quantiles, metadata=None):
+        """The openpi Policy of create_trained_policy from its parts (also used by adsrl_pi0.robocasa)."""
+        import openpi.transforms as transforms
+        from openpi.policies import policy as _policy
+
         policy = _policy.Policy(
             model,
             transforms=[
                 transforms.InjectDefaultPrompt(None),
-                *data_config.data_transforms.inputs,
-                transforms.Normalize(norm_stats, use_quantiles=data_config.use_quantile_norm),
-                *data_config.model_transforms.inputs,
+                *data_transforms.inputs,
+                transforms.Normalize(norm_stats, use_quantiles=use_quantiles),
+                *model_transforms.inputs,
             ],
             output_transforms=[
-                *data_config.model_transforms.outputs,
-                transforms.Unnormalize(norm_stats, use_quantiles=data_config.use_quantile_norm),
-                *data_config.data_transforms.outputs,
+                *model_transforms.outputs,
+                transforms.Unnormalize(norm_stats, use_quantiles=use_quantiles),
+                *data_transforms.outputs,
             ],
-            metadata=config.policy_metadata,
+            metadata=metadata,
         )
         return cls(policy, model)
 
@@ -264,7 +309,8 @@ class SteeredPi0:
         pad = lambda x: np.concatenate([x, np.repeat(x[:1], bp - b, axis=0)]) if bp > b else x  # noqa: E731
         observation, state = self.prepare(list(obs_list) + [obs_list[0]] * (bp - b))
         k = pad(np.broadcast_to(np.asarray(k, np.int32), (b,)).copy())
-        out = self._sample(observation, pad(self.tile(x_T)), k, pad(self.tile(w)), num_steps=self.num_steps)
+        out = self._sample(observation, pad(self.tile(x_T)), k, pad(self.tile(w)), num_steps=self.num_steps,
+                           shift=self.shift)
         return out[:b], state[:b]
 
     def plan_feature(self, obs_list, x_T, k: int, n_real: int = 7):

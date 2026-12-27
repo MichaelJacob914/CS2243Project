@@ -1,0 +1,62 @@
+% Snippet for Sec. 6.1 or the appendix (plan item A9): method-specific timing on standard image benchmarks.
+% Michael / Claude, 2026-12-24. Source: exp32 (exp_32_image_benchmarks_2026-12-16.md), figures/exp32/<cell>/summary.csv
+% and resolved_variance.txt; table built by scripts/exp32/a9_method_timing_table.py (stdlib). n = 100 items per cell
+% (DiT: 100 ImageNet classes, prompt "a photo of a <class>"; SD3.5-M: 100 DrawBench prompts; ADM-256: 100 ImageNet
+% val images), 20 sampling steps, gains paired over the unsteered sample of the same item.
+% Guidance strength: relative lambda .15 for every single-step and mix entry (the strength where the best step is
+% stable across rewards; at .05 / .45 the best inverse-problem step moves to t6 / t14-16, see the text).
+% Mix = best-of-8 at t = 0, then one guidance step (.15) at t = 8 / 12 / 16 (best shown). "Best single" = the larger of
+% best-of-9 at t = 0 (matched candidate count) and the best single guidance step.
+% Not in the table: windows and every-step guidance (Tab. image_window); per-sample noise optimization (guidance-like,
+% best at t = 8 on inverse problems and t = 16 on rewards). DiT inverse problems are in exp32 notes (same pattern).
+% Also measured, not shown: ADM-uncond box / deblur (= ADM within 0.1 dB), DiT / SD3.5 HPS (same pattern as PickScore).
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}llcccccc@{}}
+    \toprule
+    & & & \multicolumn{2}{c}{Best-of-8} & \multicolumn{2}{c}{One guidance step} & Mix \\
+    \cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    Model & Objective & $\tau_{\mathrm{var}}$ & $t=0$ & half at & $t=0$ & best $t$ (gain) & (best single) \\
+    \midrule
+    DiT-XL/2   & PickScore      & 10 & $+1.14$ & 13.5 & $+0.13$ & 18 ($+1.05$) & $+1.65$ ($1.18$) \\
+    DiT-XL/2   & aesthetic      & 12 & $+0.52$ & 16.3 & $+0.03$ & 18 ($+0.57$) & $+0.80$ ($0.57$) \\
+    SD3.5-M    & PickScore      & 4  & $+0.68$ & 8.6  & $-2.56$ & 18 ($+0.94$) & $+0.78$ ($0.94$) \\
+    SD3.5-M    & aesthetic      & 6  & $+0.41$ & 10.6 & $-1.23$ & 18 ($+0.49$) & $+0.50$ ($0.49$) \\
+    ADM        & sr$\times4$ (dB) & 2  & $+1.58$ & 5.7  & $-2.99$ & 8 ($+8.23$)  & $+7.70$ ($8.23$) \\
+    ADM        & deblur (dB)    & 2  & $+1.56$ & 5.7  & $-2.98$ & 8 ($+7.27$)  & $+6.68$ ($7.27$) \\
+    ADM        & box inpaint (dB) & 2  & $+1.55$ & 5.6  & $-2.96$ & 10 ($+4.51$) & $+5.05$ ($4.51$) \\
+    ADM uncond & sr$\times4$ (dB) & 2  & $+1.51$ & 5.7  & $-3.13$ & 8 ($+8.19$)  & $+7.75$ ($8.19$) \\
+    \bottomrule
+  \end{tabular}
+  \caption{\textbf{Selection and gradients want opposite ends of the chain} (20 steps, $100$ items per row, gains
+  over the unsteered sample of the same item). $\tau_{\mathrm{var}}$: step where half of the objective's
+  conditional variance has resolved. Best-of-8 is best at the start and loses half its $t=0$ gain at the step shown; one
+  guidance step (strength $0.15$) is best at or after $\tau_{\mathrm{var}}$ and hurts or does nothing at $t=0$.
+  Mix: best-of-8 at $t=0$ followed by one guidance step; in parentheses the better of best-of-9 at $t=0$ and the
+  best single guidance step.}
+  \label{tab:image_methods_timing}
+\end{table}
+
+\paragraph{Selection early, gradients late.}
+On standard benchmarks the best step depends on the method, not only on the model
+(\cref{tab:image_methods_timing}). Best-of-$N$ selection is best at the start in all
+$12$ (model, objective) cells (at $t=0$, or flat through $t=4$ on DiT) and decays
+as the objective's variance resolves: it keeps half its gain until $t\approx6$ on
+ADM and $t\approx7$--$16$ on the latent text-to-image models, after
+$\tau_{\mathrm{var}}$ in $11$ of $12$ cells (DiT HPS: $10.8$ vs.\ $12$). A single
+guidance step does the opposite: it is best at or after $\tau_{\mathrm{var}}$
+($t=18$ for every preference reward, $t=8$--$10$ for the inverse problems) and
+at $t=0$ it gains little on DiT and lowers the objective on SD3.5 and ADM, whose
+early clean estimates are too blurry for a useful gradient. Combining the two
+adds up when the gradient alone is weak: on DiT, selection at $t=0$ followed by
+one guidance step beats both on every reward (PickScore $+1.65$ against $1.18$
+and $1.05$); on SD3.5 it beats both components at the same steps but not the
+best single step on PickScore ($0.78$ vs.\ $0.94$ at $t=18$). On the inverse problems, where one well-placed step already gains
+$4$--$8$\,dB, selection and the gradient compete for the same variance and the
+mix falls $0.4$--$0.6$\,dB below the gradient alone (except box inpainting).
+The best inverse-problem step also moves later with strength ($t=6$, $8$--$10$,
+$14$--$16$ at strengths $0.05$, $0.15$, $0.45$ on ADM), so a fixed step must be
+chosen together with the strength.

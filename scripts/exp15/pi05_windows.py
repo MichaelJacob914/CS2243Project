@@ -34,10 +34,13 @@ import windows as W  # noqa: E402  exp14 open_fraction / curve_stats (numpy only
 N_REAL, NOISE_DIM, QF = 7, 32, 5
 
 
-def features(a, qf=QF):
+def features(a, qf=QF, exec_dsrl=None):
     a = np.asarray(a, np.float64)[..., :N_REAL]  # (N, H, 7)
     n = len(a)
-    return {"action": a.reshape(n, -1), "exec": a[:, :qf].reshape(n, -1), "grip": a[:, :qf, 6].reshape(n, -1)}
+    f = {"action": a.reshape(n, -1), "exec": a[:, :qf].reshape(n, -1), "grip": a[:, :qf, 6].reshape(n, -1)}
+    if exec_dsrl:
+        f["exec_dsrl"] = a[:, :exec_dsrl].reshape(n, -1)
+    return f
 
 
 def collect_states(pi0, venv, n_eps, rng):
@@ -58,26 +61,39 @@ def collect_states(pi0, venv, n_eps, rng):
     return states, succ
 
 
-def measure_state(pi0, obs, B, C, K, rng):
+def measure_state(pi0, obs, B, C, K, rng, w_layout="full", n_modes=3, exec_dsrl=None):
+    """Open fraction O(k) per feature, and the within-x_T variance V(k) (mean_b sum_d Var_c) it is made of.
+    w_layout 'full': w ~ iid N(0, I) on the whole noise; 'lowfreq': w = lowfreq_noise(x_T, z, n_modes), z ~ N(0, I),
+    the DSRL agent's parameterization (only the low-frequency modes of the real channels move)."""
     x_T = rng.standard_normal((B, pi0.horizon, NOISE_DIM)).astype(np.float32)
-    w = rng.standard_normal((B, C, pi0.horizon, NOISE_DIM)).astype(np.float32)
     xT_rep = np.repeat(x_T, C, axis=0)
-    w_flat = w.reshape(B * C, pi0.horizon, NOISE_DIM)
+    if w_layout == "full":
+        w = rng.standard_normal((B, C, pi0.horizon, NOISE_DIM)).astype(np.float32)
+        w_flat = w.reshape(B * C, pi0.horizon, NOISE_DIM)
+    else:
+        from adsrl_pi0.rollout import lowfreq_noise
+
+        z = rng.standard_normal((B * C, n_modes * N_REAL)).astype(np.float32)
+        w_flat = lowfreq_noise(xT_rep, z, n_modes)
     obs_list = [obs] * (B * C)
-    O, tv = {}, None
+    O, V, tv = {}, {}, None
     for k in range(K):
         a, _ = pi0.sample_normalized(obs_list, xT_rep, np.full(B * C, k, np.int32), w_flat)
-        f = features(np.asarray(a))
+        f = features(np.asarray(a), exec_dsrl=exec_dsrl)
         if k == 0:
             tv = {n: W.total_var(v) for n, v in f.items()}
         for n, v in f.items():
-            O.setdefault(n, []).append(float(W.open_fraction(v.reshape(1, B, C, -1), tv[n])[0]))
-    return {n: np.array(v) for n, v in O.items()}
+            v = v.reshape(1, B, C, -1)
+            O.setdefault(n, []).append(float(W.open_fraction(v, tv[n])[0]))
+            V.setdefault(n, []).append(float(v.var(-2, ddof=1).sum(-1).mean(-1)[0]))
+    return {n: np.array(v) for n, v in O.items()}, {n: np.array(v) for n, v in V.items()}
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", choices=["pi05", "pi0"], default="pi05", help="pi0 needs the .venv-pi0 env (DSRL-pi0 openpi fork)")
+    p.add_argument("--model", choices=["pi05", "pi0", "smolvla"], default="pi05",
+                   help="pi0 needs the .venv-pi0 env (DSRL-pi0 openpi fork); smolvla (exp36) the SmolVLA venv and a "
+                        "LIBERO-Plus suite (plus:...)")
     p.add_argument("--suite", default="libero_10")
     p.add_argument("--tasks", type=int, nargs="+", required=True)
     p.add_argument("--episodes", type=int, default=6)
@@ -86,28 +102,55 @@ def main():
     p.add_argument("--C", type=int, default=16)
     p.add_argument("--out", required=True)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--w", choices=["full", "lowfreq"], default="full",
+                   help="steering noise: full iid N(0, I), or lowfreq = the DSRL agent's z (lowfreq_noise, --n_modes)")
+    p.add_argument("--n_modes", type=int, default=3)
+    p.add_argument("--exec_dsrl", type=int, default=None,
+                   help="add feature exec_dsrl = the first N steps (the part DSRL executes, its query_freq)")
+    p.add_argument("--shift", type=float, default=1.0,
+                   help="probe sampler time-grid shift (adsrl_pi0.sampler.shifted_times; pi0 / pi0.5 only). Applied to "
+                        "the k-sweep only: the state rollouts always use the policy's own uniform grid")
     p.add_argument("--authority_only", action="store_true",
                    help="only k=0: save B*C fresh samples per state (auth_XXXX.pkl) for spread / Gaussian-null windows")
     a = p.parse_args()
     os.environ.setdefault("LIBERO_CONFIG_PATH", os.path.join(PI05_ROOT, ".libero"))
     from adsrl_pi0.env_pro import make_vec_env  # LIBERO, or LIBERO-PRO for a perturbed suite
-    from adsrl_pi0.sampler import NUM_STEPS, SteeredPi0
+    if a.model == "smolvla":
+        from adsrl_smolvla.policy import SteeredSmolVLA
 
-    pi0 = SteeredPi0.load_model(a.model)
-    K = NUM_STEPS
-    t_grid = [1.0 - j / K for j in range(K)]  # noise level t_k at the input of step k (t=1 noise)
+        pi0 = SteeredSmolVLA.load_model()
+        K = pi0.num_steps
+        env_kw = {"obs_format": "smolvla"}
+    else:
+        from adsrl_pi0.sampler import NUM_STEPS, SteeredPi0
+
+        pi0 = SteeredPi0.load_model(a.model)
+        K = NUM_STEPS
+        env_kw = {}
+    if a.shift != 1.0 and a.model == "smolvla":
+        raise ValueError("--shift is pi0 / pi0.5 only (SmolVLA's sampler has no shifted grid)")
+    if a.shift != 1.0:
+        from adsrl_pi0.sampler import shifted_times
+
+        t_grid = [float(t) for t in shifted_times(K, a.shift)[:K]]
+    else:
+        t_grid = [1.0 - j / K for j in range(K)]  # noise level t_k at the input of step k (t=1 noise)
     for task in a.tasks:
         d = os.path.join(a.out, f"{a.suite}_{task}")
         os.makedirs(d, exist_ok=True)
         rng = np.random.default_rng(a.seed + 1000 * task)
-        venv = make_vec_env(1, task, suite=a.suite, seed=a.seed)
+        venv = make_vec_env(1, task, suite=a.suite, seed=a.seed, **env_kw)
         t0 = time.time()
+        if a.shift != 1.0:
+            pi0.shift = 1.0  # rollouts on the policy's own grid
         states, succ = collect_states(pi0, venv, a.episodes, rng)
         venv.close()
+        if a.shift != 1.0:
+            pi0.shift = a.shift  # the k-sweep probe on the shifted grid
         idx = np.sort(rng.choice(len(states), size=min(a.states_per_task, len(states)), replace=False))
         meta = {"model": a.model, "suite": a.suite, "task": task, "prompt": states[0]["prompt"], "K": K, "t_grid": t_grid,
                 "logsnr": [float(2 * np.log((1 - t) / t)) if 0 < t < 1 else None for t in t_grid],
-                "B": a.B, "C": a.C, "base_success": float(np.mean(succ)), "n_states_pool": len(states),
+                "shift": a.shift, "B": a.B, "C": a.C, "w": a.w, "n_modes": a.n_modes, "exec_dsrl": a.exec_dsrl, "base_success": float(np.mean(succ)), "n_states_pool": len(states),
                 "state_index": idx.tolist(), "rollout_s": time.time() - t0}
         json.dump(meta, open(os.path.join(d, "meta_auth.json" if a.authority_only else "meta.json"), "w"), indent=1)
         print(f"[{a.suite} {task}] '{meta['prompt']}' base success {meta['base_success']:.2f}, {len(states)} chunks", flush=True)
@@ -126,8 +169,8 @@ def main():
             if os.path.exists(path):
                 continue
             t1 = time.time()
-            O = measure_state(pi0, states[si], a.B, a.C, K, rng)
-            pickle.dump({"O": O, "chunk_index": int(si)}, open(path, "wb"))
+            O, V = measure_state(pi0, states[si], a.B, a.C, K, rng, a.w, a.n_modes, a.exec_dsrl)
+            pickle.dump({"O": O, "V": V, "w": a.w, "chunk_index": int(si)}, open(path, "wb"))
             mids = {n: W.curve_stats(xk, 1 - np.asarray(v))["mid"] for n, v in O.items()}
             print(f"  state {i} (chunk {si}) mid k: " + " ".join(f"{n} {m:.2f}" for n, m in mids.items())
                   + f"  O_action {np.round(O['action'], 2).tolist()} ({time.time() - t1:.1f}s)", flush=True)

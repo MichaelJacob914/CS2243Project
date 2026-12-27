@@ -1,0 +1,150 @@
+% vla_window.tex -- DRAFT (2026-12-23, exp38 + exp35 + exp36), for Sec. 5.1 (DSRL-Based Steering, after "Pretrained
+% VLAs") and Sec. 5.2 (Gradient-Based Steering). Numbers: exp_38_pi05_robocasa_2026-12-21.md (entries 12-22 / 12-23),
+% exp_35_gr00t_dsrl_2026-12-17.md (authority 12-18 01:03), exp_36_libero_plus_2026-12-20.md (W1 / W2).
+% Gains are vs the pooled unsteered base of each task (all base evaluations of the same frozen policy; PENDING user
+% review). One seed unless noted; n = 50 episodes per evaluation. Figure: scripts/exp38/fig_dsrl_window.py.
+% P11 (12-24 23:00): CoffeeSetupMug 600k. k5: stoch .26 (602k, before the job's time limit), then stoch .40 / det .32 after
+% resume (602k, pre-registered final pair, mean .36); text uses all three (.327, n = 150). k8: stoch .18 / det .20.
+
+\paragraph{When the window closes: RoboCasa365.}
+LIBERO alone suggests that noise-space steering works equally well at any step
+(\cref{fig:dsrl_sweep}d). It does not in general. We train DSRL at step $k$ on the
+$\pi_{0.5}$ RoboCasa365 multitask checkpoint (10 flow steps, $50$-step chunks of
+$12$ action dimensions, $5$ executed) with the same low-frequency
+parameterization and recipe, $300$k environment steps per run.
+On three tasks where DSRL learns, the gain shrinks with $k$ and is gone by
+$k\approx5$--$6$: \texttt{CoffeeSetupMug} $+.27/+.17/+.01/.00$ at $k=0/3/5/8$;
+\texttt{PickPlaceToasterToCounter} $+.45/+.38/+.05$ at $k=0/4/6$;
+\texttt{OpenStandMixerHead} $+.31/+.28/+.22$ at $k=0/3/4$
+(\cref{fig:dsrl_window_robocasa}).
+Past the edge, learning is slower rather than impossible while some authority
+remains: with twice the budget ($600$k steps), $k=5$ on \texttt{CoffeeSetupMug}
+($O=0.33$), which had no gain at $300$k, reaches $.33$ (three evaluations,
+$n=150$; unsteered $.21$), about $40\%$ of the $k=0$ gain at $300$k, while
+$k=8$ ($O=0.04$) stays at the unsteered rate ($.19$).
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{Figures/michael_figures/23_dsrl_window_robocasa.pdf}
+  \caption{\textbf{DSRL loses its gain as the injected noise loses authority.}
+  Left three panels ($\pi_{0.5}$, RoboCasa365): orange, success gain of DSRL at flow step $k$ over the unsteered
+  policy, as a fraction of the gain at $k=0$ ($300$k environment steps, one seed, $100$ evaluation episodes per point);
+  blue, authority $O(k)$, the share of the executed chunk's variance that DSRL's noise still controls at step $k$.
+  Right: all $21$ (model, task, $k>0$) points ($\pi_{0.5}$ on RoboCasa365 and LIBERO-Plus, SmolVLA on LIBERO-Plus),
+  measured with one authority protocol. Source: \texttt{scripts/exp38/fig\_dsrl\_window.py}.}
+  \label{fig:dsrl_window_robocasa}
+\end{figure*}
+Across models the picture differs: GR00T~N1.5 on RoboCasa (4 flow steps) shows
+no decline through its last step, while on LIBERO-Plus $\pi_{0.5}$ keeps its full
+gain through $k=6$ (ratios $1.05$ and $1.00$) and SmolVLA most of it ($0.90$ and
+$0.72$), and both lose it at $k=9$ ($0.39$, $0.21$, $0.31$, $-0.07$); see
+\cref{tab:vla_liberoplus_k} in \cref{app:vla_setups}.
+
+\paragraph{Authority $=$ remaining noise$^2\times$ network gain.}
+Let $O(k)$ be the share of the executed chunk's variance that the noise injected at
+step $k$ still controls, $O(k)=\operatorname{Var}_w[a\mid x_T,k]/\operatorname{Var}_w[a\mid x_T,0]$.
+Because our sampler re-noises the clean estimate as
+$x_k=n_k\,w+(1-n_k)\,\hat a_{k-1}$ with noise weight $n_k=1-k/K$, the injected
+perturbation has size exactly $n_k$, and
+\begin{equation}
+  O(k) \;=\; n_k^2\, G(k),
+\end{equation}
+where $G(k)$ is the network's gain from a perturbation of $x_k$ to the executed
+actions, relative to $k=0$. For $\pi_{0.5}$ on RoboCasa, $G$ stays within
+$0.5$--$1.8$ for the DSRL noise on all five tasks: the window follows the bare
+$n_k^2$ law and $O$ drops to one half at $t\approx0.55$. For GR00T, $G$ grows to
+$6$--$10$ at its last step, so $O(3)$ is still $0.35$--$0.64$ and the DSRL curve is
+flat. The noise schedule sets the scale of the window; the model's late gain
+decides whether it closes. Consistently, sampling the same $\pi_{0.5}$ checkpoint
+with $K=5,10,20$ flow steps moves the midpoint from step $2.5$ to $4.5$ to $8.8$
+but keeps it at $t\approx0.49$--$0.56$ (toaster; $0.57$--$0.70$ on the mixer), and
+removing the language prompt moves it by less than one step.
+Measured with one protocol on two models, two benchmarks and seven tasks, authority
+orders DSRL's learnability: over all $21$ (model, task, $k>0$) points the rank
+correlation between $O(k)$ and the gain relative to $k=0$ is $0.80$
+(\cref{fig:dsrl_window_robocasa}, right).
+The $21$ points come from only seven independent runs, so we resample whole
+$(\text{model},\text{task})$ groups rather than points: the correlation's $95\%$
+interval is then $[0.66,0.91]$. It is not an artefact of pooling either, holding
+separately within each model ($0.86$ for $\pi_{0.5}$, $0.83$ for SmolVLA) and
+within each benchmark ($0.73$ RoboCasa365, $0.83$ LIBERO-Plus). The point where learning stops is
+model-specific, however: SmolVLA keeps $72$--$90\%$ of its gain at
+$O=0.26$--$0.30$, where $\pi_{0.5}$ keeps $4$--$45\%$ at $O=0.24$--$0.33$. A practitioner
+should therefore measure the model's own authority curve, which needs no
+training, and steer where it is high; no single threshold transfers.
+% Caveats to keep in the text or appendix: GR00T's authority was measured in standardized env units, pi0.5's in
+% normalized model space (the ratio O is unitless, G is a linear-response reading of a nonlinear map).
+
+\paragraph{Variance law, first order.}
+A Gaussian with each state's own action covariance, steered by the same sampler
+(the exact Gaussian null of \cref{sec:variance_law}), predicts the window to
+within $0.25$ steps for $\pi_{0.5}$ on LIBERO-Plus. On RoboCasa, the executed-chunk
+covariance is concentrated (three directions carry $71$--$77\%$ of the variance,
+with standard deviation $0.7$--$1.2$ in normalized units), which already moves the
+predicted window to step $5.8$--$6.8$; the measured window closes a further
+${\approx}1.4$--$2.2$ steps earlier on all five tasks, and the injected noise at
+$k=1$ produces more action variance than at $k=0$, which no Gaussian can. The
+variance law is thus a first-order predictor; $\pi_{0.5}$ commits to its
+(often bimodal) action modes earlier than its covariance alone implies.
+
+% ---- Sec. 5.2 addition (gradient guidance on RoboCasa) ----
+% Numbers: exp38 G5 / G6 (150 toaster scenes), G14 (leverage fit), G15-G17 (pooled n = 100 misaligned energies),
+% G9 (selection, toaster scenes 50-149). Paired sign tests on discordant scenes; rerun noise floor ~6 / 100.
+\paragraph{Opposite timing on the same tasks.}
+On the same checkpoint and tasks (initial noise paired across conditions), we
+apply an OmniGuide-style gradient of an end-effector attractor, backpropagated
+through the network, at a chosen flow step, with the total strength $\sum_k\lambda_k$
+held fixed. It has almost no leverage at the first step and the most at the last:
+on \texttt{PickPlaceToasterToCounter}, a unit of strength at $k=0$ moves the
+executed actions $37\times$ less than at $k=9$ ($0.0013$ vs.\ $0.048$), and the
+same holds on every task. On this task (150 scenes) guidance at $k=0$ is at the
+paired-rerun noise floor ($.37$ vs.\ $.39$ unguided), a single step at $k=3$, $6$ or
+$9$ raises success to $.57$, $.55$ and $.65$, and spreading the same strength over all
+ten steps gives $.63$: one step at the end matches every-step guidance
+($15$ vs.\ $11$ discordant scenes) with a tenth of the backward passes, and beats
+the middle steps ($k=9$ vs.\ $k=6$: $22$ vs.\ $6$, $p=.004$). Noise-space steering
+controls the start of the flow, gradient steering its end.
+
+The step matters here through this leverage alone. Across $15$ conditions (single
+steps $k=0$ to $9$, windows and every-step guidance at three strengths), success is
+a single inverted-U function of the executed-action displacement ($R^2=0.93$, peak
+near $0.06$), and raising the strength at $k=0$ by $39\times$ to match the late
+steps' displacement recovers their gain ($.54$ at displacement $0.030$, against
+$.56$ for $k=9$ at $0.031$; $26$ vs.\ $6$ discordant scenes against unguided). At a
+fixed total strength the late steps win because a unit of strength buys more
+displacement there; at matched displacement, as in the LIBERO protocol
+(\cref{app:omniguide}), the steps are close to equivalent. Every-step guidance is
+the more dose-robust choice (at half and double the strength: $.54$ and $.62$,
+against $.56$ and $.53$ for the last step alone, and $.55$--$.58$ for late windows
+of two to five steps), but not because spreading adds control: at matched total
+strength it moves the executed action \emph{less} ($0.069$ vs.\ $\approx0.08$),
+since the share spent on early steps has no leverage.
+
+\paragraph{Misaligned energies.}
+Whether guidance helps at all follows the energy's alignment with the task, and
+when the energy conflicts with the task the step matters beyond leverage ($100$
+scenes per task, paired). On \texttt{CoffeeSetupMug} the attractor to the mug's
+centre spoils the grasp: success falls from $.33$ to $.12$ when it is applied at
+the last step, but only to $.24$--$.25$ at $k=0$ or $k=5$ with the strength raised
+to a similar displacement ($k=0$ vs.\ $k=9$: $16$ vs.\ $4$ discordant scenes,
+$p=.01$). On \texttt{PickPlaceCounterToStove} a placement energy costs $.18$ at
+$k=9$ and $.28$ at $k=5$, but $.07$ at $k=0$ ($k=0$ vs.\ $k=5$: $30$ vs.\ $9$,
+$p=.001$). The flow that remains after an early push absorbs much of its
+conflicting part; a push at the last step is executed as given. Late guidance thus
+buys the most effect per unit strength and the least protection against a
+misaligned objective.
+
+\paragraph{Selection on the same energy.}
+Best-of-$8$ selection by the same attractor energy (eight re-noised samples at
+step $k$, the lowest-energy chunk executed, no gradients) completes the comparison
+on $100$ toaster scenes (unsteered success $.34$). It is harmful where the noise
+still has authority and neutral where it does not: success falls to $.11$ at
+$k=0$ and $.17$ at $k=3$ (worse on $29$ of $35$ and $22$ of $27$ discordant
+scenes), and is $.41$ at $k=6$ and $k=9$ (n.s.). Picking one of the same eight
+samples at random leaves success unchanged ($.36$), so the loss comes from the
+choice: early, the candidates differ in approach, and the position-only energy
+prefers the one that lunges at the target without a grasp (the toaster is lifted
+in $37\%$ of episodes vs.\ $90\%$). On one task and one energy, the best step is
+thus set by the method: $k=0$ for DSRL on the task reward, $k=9$ for the
+gradient, and no step for selection on the proxy.
+% A4 reconciled (12-24): LIBERO's protocol calibrates lambda_t to equal displacement, RoboCasa holds total lambda
+% fixed (paragraph above). Identity-Jacobian toaster (k9 +.14, k0 +.04, all +.00, half the displacement) -> appendix.

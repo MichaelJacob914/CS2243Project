@@ -1,0 +1,1 @@
+--task PickPlaceToasterToCounter --n_envs 7 --pos_scale 0.01124 --full_jacobian 1 --first_scene 50 --n_episodes 100 --conditions bonr0:8 --out /n/netscratch/qianqian_lab/Lab/mgjacob/exp33_robocasa/exp38/guidance_rep_toaster

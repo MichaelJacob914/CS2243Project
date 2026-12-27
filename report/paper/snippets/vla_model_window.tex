@@ -1,0 +1,83 @@
+% ---------------------------------------------------------------------------------------------------------------
+% The window is a noise level, but WHICH noise level is a property of the model and its checkpoint.
+% Numbers: scripts/exp38/model_window_table.py (stdlib; prints this table verbatim).
+% Sources: pi0.5 RoboCasa365 = scripts/exp38/control_authority.py (authority_<task>/authority.csv, 29-30 states);
+%          pi0.5 / SmolVLA on LIBERO and LIBERO-Plus = scripts/exp15/pi05_windows.py --w lowfreq --exec_dsrl 10
+%          (exp38 P-C uniform protocol, 40 states, exp38_uniform/lowfreq/uniform_summary_exec_dsrl.json).
+% Companion to vla_noise_schedule.tex: that table shows the window is a noise level; this one shows the level is
+% not universal. Together they are the robot counterpart of the image result (A16 + A17): within a model the noise
+% level transfers across schedules, across models it does not.
+% ---------------------------------------------------------------------------------------------------------------
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Which noise level is a property of the policy, not of the task.} The noise level $t^\star$ at
+which control authority falls to $0.5$, per task, for two architectures and three checkpoints. Intervals are
+$95\%$ bootstrap over probe states. Changing the checkpoint of one architecture moves $t^\star$ by $0.35$, and
+changing the architecture on the same benchmark and the same two tasks moves it by about $0.3$; the tasks of one
+checkpoint span $0.04$--$0.17$. A single threshold does not transfer, so the window has to be measured once per
+policy --- which is cheap, since the measurement needs no training and no reward.}
+\label{tab:vla_model_window}
+\small
+\begin{tabular}{llcc}
+\toprule
+Policy / checkpoint & Task & States & $t^\star$ \\
+\midrule
+$\pi_{0.5}$ RoboCasa365
+ & PickPlaceToasterToCounter & 30 & 0.546 \\
+ & CoffeeSetupMug            & 30 & 0.633 \\
+ & OpenStandMixerHead        & 29 & 0.643 \\
+ & TurnOnElectricKettle      & 30 & 0.561 \\
+ & PickPlaceCounterToStove   & 30 & 0.604 \\
+ & \textit{mean}             &    & \textit{0.597} \\
+\midrule
+$\pi_{0.5}$ LIBERO / LIBERO-Plus
+ & LIBERO-10 \#8             & 40 & 0.186 \; [0.143, 0.273] \\
+ & LIBERO-90 \#14            & 40 & 0.353 \; [0.282, 0.421] \\
+ & LIBERO-90 \#28            & 40 & 0.238 \; [0.197, 0.283] \\
+ & LIBERO-90 \#77            & 40 & 0.193 \; [0.173, 0.225] \\
+ & Plus goal\_c296           & 40 & 0.325 \; [0.298, 0.350] \\
+ & Plus obj\_r324            & 40 & 0.199 \; [0.153, 0.277] \\
+ & \textit{mean}             &    & \textit{0.249} \\
+\midrule
+SmolVLA LIBERO-Plus
+ & Plus goal\_c296           & 40 & 0.563 \; [0.543, 0.582] \\
+ & Plus goal\_c59            & 40 & 0.541 \; [0.524, 0.558] \\
+ & Plus obj\_r324            & 40 & 0.533 \; [0.523, 0.544] \\
+ & Plus obj\_r412            & 40 & 0.519 \; [0.506, 0.531] \\
+ & \textit{mean}             &    & \textit{0.539} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---- Proposed text (§5, right after the noise-schedule paragraph) --------------------------------------------
+% The unit transfers; the threshold does not. Table~\ref{tab:vla_model_window} gives $t^\star$ for every policy we
+% train with, measured the same way. The sharpest comparison is the middle of the table against the bottom: on the
+% same benchmark and the same two tasks, $\pi_{0.5}$ loses authority at $t^\star \approx 0.20$--$0.33$ while
+% SmolVLA loses it at $0.53$--$0.56$, so the two policies disagree about when an intervention is still worth making
+% by roughly a third of the chain. The same architecture disagrees with itself across checkpoints: $\pi_{0.5}$
+% fine-tuned on RoboCasa365 has $t^\star = 0.60$ on average against $0.25$ on LIBERO. Within one checkpoint the
+% tasks vary much less ($0.04$--$0.17$). A practitioner therefore cannot read a steering schedule off a paper; the
+% useful fact is that the quantity to measure is cheap --- control authority needs no reward, no training and a few
+% hundred forward passes --- and that, once measured, it holds across samplers (Table~\ref{tab:vla_noise_schedule}).
+%
+% GR00T N1.5 is the limiting case and is measured by a different diagnostic, so it is not in the table: with four
+% flow steps its injected noise still carries $0.35$--$0.64$ of its initial authority at the last step, i.e.
+% $t^\star < 0.25$, and its DSRL gain curve is correspondingly flat in $k$.
+% --------------------------------------------------------------------------------------------------------------
+
+% No \multirow: the draft's preamble does not load it (checked 12-26), so each block names its policy on its
+% first row only and the rest of the column is blank.
+%
+% ---- Caveats, pre-written -----------------------------------------------------------------------------------
+% (1) Two measurement scripts. The LIBERO-side rows come from pi05_windows.py and the RoboCasa rows from
+%     control_authority.py. They were made to share one definition (executed chunk, DSRL's own low-frequency
+%     noise, variance ratio to k = 0) in exp38's P-C pass; the pi0.5-vs-SmolVLA comparison is within ONE script
+%     and one benchmark, so it is unaffected either way.
+% (2) Executed-chunk length differs between benchmarks (RoboCasa replans every 5 steps of a 50-step chunk;
+%     the LIBERO-side DSRL runs use query_freq 10). That is a property of the two control loops, not a protocol
+%     discrepancy, but it is a confound for the RoboCasa-vs-LIBERO row of the comparison and is stated as one.
+%     The architecture comparison (middle vs bottom block) shares the benchmark and the control loop.
+% (3) These are authority numbers, not success. The link from authority to learnable gain is the rank correlation
+%     of 0.80 over 21 (setting, k) points reported in vla_window.tex, plus the W2 training test.
+% --------------------------------------------------------------------------------------------------------------

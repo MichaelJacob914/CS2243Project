@@ -348,6 +348,16 @@ class FixedKAgent:
         probs[:, self.k] = 1.0
         return np.full(B, self.k, np.int32), w, probs
 
+    def q_values(self, obs, w):
+        """Q(s, w) averaged over the critic ensemble (training's critic_reduction 'mean'), (B,); w (B, D). For
+        value-guided selection at eval (exp36)."""
+        c = self.learner._critic
+        w = jnp.asarray(w, jnp.float32).reshape(w.shape[0], -1)  # flat (B, D), as the actor's samples in training
+        variables = {"params": c.params}
+        if getattr(c, "batch_stats", None) is not None:
+            variables["batch_stats"] = c.batch_stats
+        return np.asarray(c.apply_fn(variables, obs, w)).mean(0)
+
     def get_rng(self):
         return self.learner._rng
 
